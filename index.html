@@ -172,7 +172,7 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 
     <h2>Alles löschen</h2>
     <button class="btn danger" id="wipe" type="button">Alle Bücher auf diesem Gerät löschen</button>
-    <p class="muted small" style="margin-top:24px">Buchdaten: Google Books, Open Library, lobid (hbz). Barcode-Erkennung: ZXing.</p>
+    <p class="muted small" style="margin-top:24px">Buchdaten: Deutsche Nationalbibliothek, K10plus, Google Books, Open Library. Barcode-Erkennung: ZXing.</p>
   </section>
 </main>
 
@@ -290,14 +290,37 @@ async function srcOpenLibrary(isbn) {
     publisher: (d.publishers || []).map(p => p.name).join(', '), year: ((d.publish_date || '').match(/\d{4}/) || [''])[0],
     pages: d.number_of_pages || '', cover: (d.cover && (d.cover.medium || d.cover.large)) || ''};
 }
-async function srcLobid(isbn) {
-  const j = await fetchJson('https://lobid.org/resources/search?q=isbn:' + isbn + '&format=json&size=1');
-  const d = j.member && j.member[0]; if (!d) return null;
-  const arr = x => Array.isArray(x) ? x : (x ? [x] : []);
-  const authors = arr(d.contribution).map(c => c && c.agent && c.agent.label).filter(Boolean).map(flipName);
-  const pub = arr(d.publication)[0] || {};
-  return {title: [d.title, arr(d.otherTitleInformation)[0]].filter(Boolean).join(' – '), authors: authors.join(', '),
-    publisher: arr(pub.publishedBy)[0] || '', year: String(pub.startDate || '').slice(0, 4)};
+async function fetchText(url, ms = 9000) {
+  const c = new AbortController(); const t = setTimeout(() => c.abort(), ms);
+  try { const r = await fetch(url, {signal: c.signal}); if (!r.ok) throw new Error(r.status); return await r.text(); }
+  finally { clearTimeout(t); }
+}
+// MARC21-XML (Deutsche Nationalbibliothek, K10plus)
+function parseMarc(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const rec = doc.getElementsByTagNameNS('*', 'record');
+  let r = null; for (const x of rec) if (x.getElementsByTagNameNS('*', 'datafield').length) { r = x; break; }
+  if (!r) return null;
+  const fields = tag => [...r.getElementsByTagNameNS('*', 'datafield')].filter(d => d.getAttribute('tag') === tag);
+  const sub = (f, code) => { if (!f) return ''; const x = [...f.getElementsByTagNameNS('*', 'subfield')].find(s => s.getAttribute('code') === code); return x ? x.textContent : ''; };
+  const tidy = v => String(v || '').replace(/[\u0098\u009C]/g, '').replace(/\s*[\/:;,=.]\s*$/, '').trim();
+  const t = fields('245')[0];
+  const title = [tidy(sub(t, 'a')), tidy(sub(t, 'b'))].filter(Boolean).join(' – ');
+  const people = [...fields('100'), ...fields('700').filter(f => /aut|Verfasser/i.test(sub(f, '4') + sub(f, 'e')))].map(f => flipName(tidy(sub(f, 'a')))).filter(Boolean);
+  const pub = fields('264')[0] || fields('260')[0];
+  const pages = (sub(fields('300')[0], 'a').match(/(\d+)\s*S/) || [])[1] || '';
+  return {title, authors: [...new Set(people)].join(', '), publisher: tidy(sub(pub, 'b')), year: (sub(pub, 'c').match(/\d{4}/) || [''])[0], pages};
+}
+async function srcDnb(isbn) {
+  return parseMarc(await fetchText('https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D' + isbn + '&recordSchema=MARC21-xml&maximumRecords=1'));
+}
+async function srcK10(isbn) {
+  return parseMarc(await fetchText('https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb%3D' + isbn + '&maximumRecords=1&recordSchema=marcxml'));
+}
+function isbn10(i13) {
+  if (!/^978\d{10}$/.test(i13)) return '';
+  const b = i13.slice(3, 12); let s = 0; for (let i = 0; i < 9; i++) s += +b[i] * (10 - i);
+  const c = (11 - s % 11) % 11; return b + (c === 10 ? 'X' : c);
 }
 function probeImage(url, ms = 6000) {
   return new Promise(res => { const i = new Image(); const t = setTimeout(() => res(false), ms);
@@ -305,13 +328,15 @@ function probeImage(url, ms = 6000) {
 }
 let lastLookupLog = '';
 async function lookup(isbn) {
-  const names = ['Google', 'lobid', 'OpenLibrary'];
+  const names = ['DNB', 'Google', 'K10plus', 'OpenLibrary'];
   const olCover = 'https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false';
-  const [res, olOk] = await Promise.all([Promise.allSettled([srcGoogle(isbn), srcLobid(isbn), srcOpenLibrary(isbn)]), probeImage(olCover)]);
+  const i10 = isbn10(isbn); const amzCover = i10 ? 'https://images-na.ssl-images-amazon.com/images/P/' + i10 + '.03.L.jpg' : '';
+  const [res, olOk, amzOk] = await Promise.all([Promise.allSettled([srcDnb(isbn), srcGoogle(isbn), srcK10(isbn), srcOpenLibrary(isbn)]), probeImage(olCover), amzCover ? probeImage(amzCover) : false]);
   lastLookupLog = res.map((r, i) => names[i] + ': ' + (r.status === 'rejected' ? 'Fehler ' + ((r.reason && (r.reason.message || r.reason.name)) || '') : (r.value ? 'ok' : 'nichts'))).join(' · ');
   const out = {title:'', authors:'', publisher:'', year:'', pages:'', cover:''};
   for (const r of res) if (r.status === 'fulfilled' && r.value) for (const k in out) if (!out[k] && r.value[k]) out[k] = String(r.value[k]);
   if (!out.cover && olOk) out.cover = olCover;
+  if (!out.cover && amzOk) out.cover = amzCover;
   out.title = out.title.replace(/\s*\((German|English) Edition\)\s*$/i, '');
   return (out.title || out.cover) ? out : null;
 }
