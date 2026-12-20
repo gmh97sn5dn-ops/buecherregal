@@ -126,6 +126,7 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
       <div class="reticle" id="reticle"></div>
       <div class="cam-msg" id="cam-msg" hidden></div>
     </div>
+    <div class="muted small" id="scan-status" style="margin-top:6px"></div>
     <label class="switch"><input type="checkbox" id="autosave"> Automatisch speichern, wenn Daten gefunden werden</label>
     <div id="scan-result"></div>
     <form class="isbn" id="isbn-form">
@@ -275,8 +276,9 @@ async function fetchJson(url, ms = 9000) {
 const flipName = n => { const p = String(n).split(','); return p.length === 2 ? (p[1].trim() + ' ' + p[0].trim()) : String(n).trim(); };
 async function srcGoogle(isbn) {
   const j = await fetchJson('https://www.googleapis.com/books/v1/volumes?q=isbn:' + isbn);
-  const v = j.items && j.items[0] && j.items[0].volumeInfo; if (!v) return null;
-  let cover = (v.imageLinks && (v.imageLinks.thumbnail || v.imageLinks.smallThumbnail)) || '';
+  const items = (j.items || []).map(i => i.volumeInfo).filter(Boolean); const v = items[0]; if (!v) return null;
+  const withImg = items.find(x => x.imageLinks) || {};
+  let cover = (withImg.imageLinks && (withImg.imageLinks.thumbnail || withImg.imageLinks.smallThumbnail)) || '';
   cover = cover.replace(/^http:/, 'https:').replace('&edge=curl', '');
   return {title: [v.title, v.subtitle].filter(Boolean).join(' – '), authors: (v.authors || []).join(', '),
     publisher: v.publisher || '', year: String(v.publishedDate || '').slice(0, 4), pages: v.pageCount || '', cover};
@@ -297,10 +299,20 @@ async function srcLobid(isbn) {
   return {title: [d.title, arr(d.otherTitleInformation)[0]].filter(Boolean).join(' – '), authors: authors.join(', '),
     publisher: arr(pub.publishedBy)[0] || '', year: String(pub.startDate || '').slice(0, 4)};
 }
+function probeImage(url, ms = 6000) {
+  return new Promise(res => { const i = new Image(); const t = setTimeout(() => res(false), ms);
+    i.onload = () => { clearTimeout(t); res(i.naturalWidth > 20); }; i.onerror = () => { clearTimeout(t); res(false); }; i.src = url; });
+}
+let lastLookupLog = '';
 async function lookup(isbn) {
-  const res = await Promise.allSettled([srcGoogle(isbn), srcLobid(isbn), srcOpenLibrary(isbn)]);
+  const names = ['Google', 'lobid', 'OpenLibrary'];
+  const olCover = 'https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false';
+  const [res, olOk] = await Promise.all([Promise.allSettled([srcGoogle(isbn), srcLobid(isbn), srcOpenLibrary(isbn)]), probeImage(olCover)]);
+  lastLookupLog = res.map((r, i) => names[i] + ': ' + (r.status === 'rejected' ? 'Fehler ' + ((r.reason && (r.reason.message || r.reason.name)) || '') : (r.value ? 'ok' : 'nichts'))).join(' · ');
   const out = {title:'', authors:'', publisher:'', year:'', pages:'', cover:''};
   for (const r of res) if (r.status === 'fulfilled' && r.value) for (const k in out) if (!out[k] && r.value[k]) out[k] = String(r.value[k]);
+  if (!out.cover && olOk) out.cover = olCover;
+  out.title = out.title.replace(/\s*\((German|English) Edition\)\s*$/i, '');
   return (out.title || out.cover) ? out : null;
 }
 
@@ -440,6 +452,7 @@ async function loadZXing() {
   try { await loadScript('https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js'); }
   catch (e) { await loadScript('https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js'); }
 }
+function scanStatus(t) { const e = $('#scan-status'); if (e) e.textContent = t; }
 function camMsg(html) { const m = $('#cam-msg'); if (html) { m.innerHTML = html; m.hidden = false; } else m.hidden = true; $('#reticle').hidden = !!html; }
 const Scanner = {
   running: false, starting: false, paused: false, stream: null, detector: null, zx: null, raf: 0,
@@ -466,8 +479,9 @@ const Scanner = {
       }
       if (currentTab !== 'scan') { this.starting = false; this.stop(); return; }
       this.running = true; camMsg(''); updatePause(); this.tick();
+      scanStatus('Kamera aktiv · Erkennung: ' + (this.detector ? 'Browser' : 'ZXing') + ' · Barcode waagerecht in den Rahmen halten, ca. 15 cm Abstand');
     } catch (e) {
-      this.stop();
+      this.stop(); scanStatus('Fehler: ' + ((e && (e.name + ' ' + (e.message || ''))) || e));
       if (e && e.name === 'NotAllowedError') camMsg('Kein Zugriff auf die Kamera.<br><span class="small">Bitte in den Browser-Einstellungen erlauben und neu laden.</span><button class="btn sm" type="button" data-cam="start">Erneut versuchen</button>');
       else if (!window.ZXing && !this.detector && this.stream) camMsg('Barcode-Erkennung konnte nicht geladen werden (offline?).<br><span class="small">ISBN unten eintippen.</span>');
       else camMsg('Kamera nicht verfügbar.<button class="btn sm" type="button" data-cam="start">Erneut versuchen</button>');
@@ -502,7 +516,8 @@ const Scanner = {
   },
   onCode(raw) {
     const isbn = normIsbn(raw); const now = Date.now();
-    if (!isbn) { if (now - this.lastHitAt > 3000) { this.lastHitAt = now; toast('Das ist kein ISBN-Barcode'); } return; }
+    if (!isbn) { if (now - this.lastHitAt > 3000) { this.lastHitAt = now; toast('Kein ISBN-Barcode: ' + String(raw).slice(0, 20)); } return; }
+    scanStatus('Barcode gelesen: ' + isbn);
     if (isbn === this.lastHit && now - this.lastHitAt < 5000) return;
     if (this.cand !== isbn) { this.cand = isbn; this.candN = 1; return; }  // zweimal gleich lesen = sicher
     this.cand = ''; this.lastHit = isbn; this.lastHitAt = now;
@@ -542,7 +557,7 @@ function renderScanCard() {
       <div class="bauthor" style="white-space:normal">${esc(b.authors)}</div>
       <div class="muted small">ISBN ${esc(b.isbn)}${b.year ? ' · ' + esc(b.year) : ''}</div>
       ${dups.length ? `<div class="warn">Schon vorhanden bei: ${dups.map(d => esc(d.owner || '?')).join(', ')}</div>` : ''}
-      ${!b.title ? `<div class="warn">${b._offline ? 'Offline – ' : ''}Keine Daten gefunden. Tippe auf „Bearbeiten“ und mach ein Foto.</div>` : ''}
+      ${!b.title ? `<div class="warn">${b._offline ? 'Offline – ' : ''}Keine Daten gefunden. Tippe auf „Bearbeiten“ und mach ein Foto.<div class="small" style="opacity:.75;margin-top:4px">${esc(lastLookupLog)}</div></div>` : ''}
       <div class="chips wrap" style="margin-top:6px">${ownerChips(b.owner, 'data-powner')}</div>
       <div class="row" style="margin-top:6px">
       ${pendingSaved
