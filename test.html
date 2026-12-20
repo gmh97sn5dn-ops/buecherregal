@@ -1,0 +1,15 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Quellentest</title></head><body style="font:13px monospace;padding:10px"><div id="o"></div><script>
+const I='9783608967418';
+const U={
+ 'dnb_sru_dc':'https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=isbn%3D'+I+'&recordSchema=oai_dc',
+ 'dnb_sru_marc':'https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D'+I+'&recordSchema=MARC21-xml',
+ 'k10plus':'https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb%3D'+I+'&maximumRecords=1&recordSchema=marcxml',
+ 'lobid2':'https://lobid.org/resources/search?q=isbn%3A'+I+'&format=json&size=1',
+ 'google_de':'https://www.googleapis.com/books/v1/volumes?q=isbn:'+I+'&country=DE',
+ 'ol_search':'https://openlibrary.org/search.json?isbn='+I+'&fields=title,author_name,cover_i',
+ 'swb':'https://sru.k10plus.de/swb?version=1.1&operation=searchRetrieve&query=pica.isb%3D'+I+'&maximumRecords=1&recordSchema=marcxml',
+ 'bvb':'https://bvbr.bib-bvb.de:5661/bvb01sru?version=1.1&operation=searchRetrieve&query=marcxml.isbn%3D'+I+'&recordSchema=marcxml&maximumRecords=1'
+};
+(async()=>{for(const[k,u]of Object.entries(U)){let t;try{const r=await fetch(u);const x=await r.text();t=r.status+' '+x.replace(/\s+/g,' ').slice(0,300)}catch(e){t='FEHLER '+e.message}
+document.getElementById('o').innerHTML+='<p><b>'+k+'</b>: '+t.replace(/</g,'&lt;')+'</p>'}document.title='fertig'})();
+</script></body></html>
