@@ -51,6 +51,16 @@ h2:first-child{margin-top:8px}
 .btitle{font-size:13px;font-weight:600;margin-top:7px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bauthor{font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 .owner-tag{position:absolute;right:5px;bottom:5px;font-size:10px;color:#fff;padding:2px 7px;border-radius:999px;font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.presets{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.presets summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px}
+.presets summary::-webkit-details-marker{display:none}
+.presets summary::after{content:"▾";color:var(--muted);font-size:14px}
+.presets[open] summary::after{content:"▴"}
+.plabel{font-size:12px;color:var(--muted);font-weight:600;margin-top:8px;letter-spacing:.2px}
+.chip.sm{padding:5px 10px;font-size:13px}
+.readmark{position:absolute;left:5px;bottom:5px;background:#fff;color:var(--accent);border-radius:999px;font-size:11px;font-weight:800;width:20px;height:20px;display:flex;align-items:center;justify-content:center;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.metaline{border:1px dashed var(--line);background:#fff;border-radius:10px;padding:7px 10px;font-size:13px;margin-top:8px;display:flex;align-items:center;gap:6px;width:100%;text-align:left;color:var(--ink);font-family:inherit;cursor:pointer}
+.metaline b{margin-left:auto;color:var(--accent);font-weight:600}
 .lent{position:absolute;left:5px;top:5px;font-size:10px;background:#fff;color:var(--danger);padding:2px 6px;border-radius:999px;font-weight:700}
 .btn{border:0;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:600;background:var(--accent);color:#fff;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.sec{background:var(--accent2);color:var(--accent)}
@@ -119,8 +129,12 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 
   <!-- SCANNEN -->
   <section id="view-scan" hidden>
-    <div class="muted small" style="font-weight:600;letter-spacing:.2px">NEUE BÜCHER GEHÖREN</div>
-    <div class="chips" id="scan-owner"></div>
+    <details class="presets" id="presets">
+      <summary><span><span class="muted small" style="font-weight:600;letter-spacing:.2px">VOREINSTELLUNG</span>&nbsp; <span id="preset-sum"></span></span></summary>
+      <div class="plabel">Gehört</div><div class="chips wrap" id="scan-owner"></div>
+      <div class="plabel">Standort</div><div class="chips wrap" id="scan-loc"></div>
+      <div class="plabel">Gelesen von</div><div class="chips wrap" id="scan-read"></div>
+    </details>
     <div class="cam">
       <video id="video" playsinline muted autoplay></video>
       <div class="reticle" id="reticle"></div>
@@ -144,8 +158,15 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
   <section id="view-settings" hidden>
     <h2>Personen</h2>
     <p class="muted">Wem gehören die Bücher? Namen und Farben lassen sich ändern. Beim Umbenennen werden die Bücher mitgenommen.</p>
+    <label class="f" for="me">Ich bin (für das ✓ „von mir gelesen“ in der Bibliothek)</label>
+    <select id="me" class="t" style="margin-bottom:12px"></select>
     <div id="owners-edit"></div>
     <button class="btn ghost sm" id="owner-add" type="button">+ Person hinzufügen</button>
+
+    <h2>Standorte</h2>
+    <p class="muted">Wo stehen die Bücher? Beim Umbenennen werden die Bücher mitgenommen.</p>
+    <div id="locs-edit"></div>
+    <button class="btn ghost sm" id="loc-add" type="button">+ Standort hinzufügen</button>
 
     <h2>Sichern &amp; teilen</h2>
     <p class="muted">Die Bücher liegen nur auf diesem Gerät, in diesem Browser. Exportiere regelmäßig – die CSV öffnet sich auch in Excel.</p>
@@ -211,17 +232,26 @@ const DEFAULT_OWNERS = [
 ];
 const EXTRA_COLORS = ['#3e7c6b','#b5572f','#557a2c','#8f3f6b','#4b5fa8','#9a7b2f','#5e6b73'];
 const LS_KEY = 'buecherregal.settings.v1';
-let settings = {owners: DEFAULT_OWNERS, currentOwner: 'Marcel', autoSave: true, lastExport: 0, lastChange: 0};
+const DEFAULT_LOCATIONS = ['Büro', 'Wohnzimmer', 'Schlafzimmer', 'Kinderzimmer', 'Dachboden', 'Kärnten EG', 'Kärnten OG'];
+let settings = {owners: DEFAULT_OWNERS, currentOwner: 'Marcel', locations: DEFAULT_LOCATIONS, currentLocation: '', me: 'Marcel', currentReadBy: [], autoSave: true, lastExport: 0, lastChange: 0};
 function loadSettings() { try { const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (s) settings = {...settings, ...s}; } catch (e) {} }
 function saveSettings() { try { localStorage.setItem(LS_KEY, JSON.stringify(settings)); } catch (e) {} }
 const ownerColor = n => (settings.owners.find(o => o.name === n) || {}).color || '#8c8378';
+function ensureLocation(name) {
+  if (!name || settings.locations.includes(name)) return; settings.locations.push(name); saveSettings();
+}
+const splitNames = v => String(v || '').split(/\s*[,;]\s*/).map(x => x.trim()).filter(Boolean);
+const joinNames = a => [...new Set(a)].join(', ');
+function normReadBy(v) { const t = String(v || '').trim(); if (/^(ja|yes|true|1|x|gelesen|✓)$/i.test(t)) return settings.me || ''; if (/^(nein|no|false|0|-)?$/i.test(t)) return ''; return joinNames(splitNames(t)); }
+const readByMe = b => splitNames(b.readBy).includes(settings.me);
+function toggleName(list, n) { const a = splitNames(list); return joinNames(a.includes(n) ? a.filter(x => x !== n) : [...a, n]); }
 function ensureOwner(name) {
   if (!name || settings.owners.some(o => o.name === name)) return;
   settings.owners.push({name, color: EXTRA_COLORS[settings.owners.length % EXTRA_COLORS.length]}); saveSettings();
 }
 
 /* ---------- Datenbank (IndexedDB) ---------- */
-const FIELDS = ['id','isbn','title','authors','publisher','year','pages','owner','location','lentTo','note','cover','photo','added','updated'];
+const FIELDS = ['id','isbn','title','authors','publisher','year','pages','owner','location','readBy','lentTo','note','cover','photo','added','updated'];
 const DB = {
   db: null,
   open() { return new Promise((res, rej) => {
@@ -241,13 +271,13 @@ const DB = {
   clear() { return this.req('readwrite', st => { st.clear(); }); }
 };
 let books = [];
-const blankBook = () => ({id: uid(), isbn:'', title:'', authors:'', publisher:'', year:'', pages:'', owner: settings.currentOwner, location:'', lentTo:'', note:'', cover:'', photo:'', added: new Date().toISOString(), updated:''});
+const blankBook = () => ({id: uid(), isbn:'', title:'', authors:'', publisher:'', year:'', pages:'', owner: settings.currentOwner, location: settings.currentLocation || '', readBy: joinNames(settings.currentReadBy || []), lentTo:'', note:'', cover:'', photo:'', added: new Date().toISOString(), updated:''});
 function cleanBook(b) { const o = {}; FIELDS.forEach(k => { o[k] = b[k] == null ? '' : (k === 'photo' || k === 'cover' ? String(b[k]) : String(b[k]).trim()); }); return o; }
 async function saveBook(b) {
   const c = cleanBook(b); c.updated = new Date().toISOString(); if (!c.added) c.added = c.updated;
   await DB.put(c);
   const i = books.findIndex(x => x.id === c.id); if (i >= 0) books[i] = c; else books.unshift(c);
-  ensureOwner(c.owner); settings.lastChange = Date.now(); saveSettings(); renderLib(); renderRecent();
+  ensureOwner(c.owner); ensureLocation(c.location); settings.lastChange = Date.now(); saveSettings(); renderLib(); renderRecent();
   return c;
 }
 async function deleteBook(id) {
@@ -349,7 +379,7 @@ function coverHtml(b, tag = true) {
   const src = b.photo || b.cover; const col = ownerColor(b.owner);
   return `<div class="cover"><div class="ph" style="background:linear-gradient(140deg,${col},${shade(col)})"><span>${esc(b.title || 'Ohne Titel')}</span><small>${esc(firstAuthor(b.authors))}</small></div>` +
     (src ? `<img loading="lazy" src="${esc(src)}" alt="" onerror="this.remove()">` : '') +
-    (b.lentTo ? '<span class="lent">verliehen</span>' : '') +
+    (b.lentTo ? '<span class="lent">verliehen</span>' : '') + (tag && readByMe(b) ? '<span class="readmark" title="von mir gelesen">✓</span>' : '') +
     (tag && b.owner ? `<span class="owner-tag" style="background:${col}">${esc(b.owner)}</span>` : '') + '</div>';
 }
 function ownerNames() {
@@ -364,7 +394,7 @@ function renderLib() {
     ownerNames().map(n => `<button class="chip ${state.owner === n ? 'on' : ''}" data-f="${esc(n)}"><span class="dot" style="background:${ownerColor(n)}"></span>${esc(n)} <span class="n">${counts[n] || 0}</span></button>`).join('');
   const q = state.q.trim().toLowerCase();
   let list = books.filter(b => (!state.owner || b.owner === state.owner) &&
-    (!q || [b.title, b.authors, b.isbn, b.publisher, b.note, b.location, b.lentTo].join(' ').toLowerCase().includes(q)));
+    (!q || [b.title, b.authors, b.isbn, b.publisher, b.note, b.location, b.lentTo, b.readBy ? 'gelesen ' + b.readBy : 'ungelesen'].join(' ').toLowerCase().includes(q)));
   const coll = new Intl.Collator('de', {sensitivity: 'base', numeric: true});
   if (state.sort === 'title') list.sort((a, b) => coll.compare(a.title, b.title));
   else if (state.sort === 'author') list.sort((a, b) => coll.compare(lastName(a.authors), lastName(b.authors)) || coll.compare(a.title, b.title));
@@ -385,6 +415,15 @@ function renderRecent() {
   const list = [...books].sort((a, b) => String(b.added).localeCompare(String(a.added))).slice(0, 6);
   $('#recent').innerHTML = list.length ? list.map(b => `<div class="list-row" data-id="${esc(b.id)}">${coverHtml(b, false)}<div class="info"><div class="btitle" style="margin:0">${esc(b.title || 'Ohne Titel')}</div><div class="bauthor">${esc(b.authors)}</div></div><span class="dot" style="background:${ownerColor(b.owner)}"></span><span class="small muted">${esc(b.owner)}</span></div>`).join('') : '<p class="muted">Noch nichts erfasst.</p>';
 }
+function locChips(selected, attr) {
+  const list = [...settings.locations]; if (selected && !list.includes(selected)) list.push(selected);
+  return list.map(n => `<button type="button" class="chip sm ${selected === n ? 'on' : ''}" ${attr}="${esc(n)}">${esc(n)}</button>`).join('');
+}
+function readChips(val, attr) {
+  const sel = splitNames(val);
+  return ownerNames().map(n => `<button type="button" class="chip sm ${sel.includes(n) ? 'on' : ''}" ${attr}="${esc(n)}">${sel.includes(n) ? '✓ ' : ''}${esc(n)}</button>`).join('');
+}
+function readText(val) { const a = splitNames(val); return a.length ? '✓ gelesen: ' + a.join(', ') : 'ungelesen'; }
 function ownerChips(selected, attr) {
   return ownerNames().map(n => `<button type="button" class="chip ${selected === n ? 'on' : ''}" ${attr}="${esc(n)}"><span class="dot" style="background:${ownerColor(n)}"></span>${esc(n)}</button>`).join('');
 }
@@ -411,8 +450,9 @@ function renderSheet() {
   <div class="two"><div><label class="f">ISBN</label><input class="t" name="isbn" inputmode="numeric" value="${esc(b.isbn)}"></div>
   <div><label class="f">Jahr</label><input class="t" name="year" inputmode="numeric" value="${esc(b.year)}"></div></div>
   <label class="f">Verlag</label><input class="t" name="publisher" value="${esc(b.publisher)}">
-  <div class="two"><div><label class="f">Standort</label><input class="t" name="location" placeholder="z. B. Wohnzimmer" value="${esc(b.location)}"></div>
-  <div><label class="f">Verliehen an</label><input class="t" name="lentTo" value="${esc(b.lentTo)}"></div></div>
+  <label class="f">Standort</label><div class="chips wrap">${locChips(b.location, 'data-sloc')}</div>
+  <label class="f">Gelesen von</label><div class="chips wrap">${readChips(b.readBy, 'data-sread')}</div>
+  <label class="f">Verliehen an</label><input class="t" name="lentTo" value="${esc(b.lentTo)}">
   <label class="f">Notiz</label><textarea class="t" name="note">${esc(b.note)}</textarea>
   <div class="row" style="margin-top:16px">
     <button type="button" class="btn" data-act="save" style="flex:1">Speichern</button>
@@ -424,6 +464,10 @@ dlg.addEventListener('click', async e => {
   if (e.target === dlg) { dlg.close(); return; }
   const o = e.target.closest('[data-sowner]');
   if (o) { collectSheet(); sheetBook.owner = o.dataset.sowner; renderSheet(); return; }
+  const l = e.target.closest('[data-sloc]');
+  if (l) { collectSheet(); sheetBook.location = sheetBook.location === l.dataset.sloc ? '' : l.dataset.sloc; renderSheet(); return; }
+  const rd = e.target.closest('[data-sread]');
+  if (rd) { collectSheet(); sheetBook.readBy = toggleName(sheetBook.readBy, rd.dataset.sread); renderSheet(); return; }
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   if (act === 'close') dlg.close();
@@ -560,7 +604,7 @@ function updatePause() {
 /* ---------- Scan-Ergebnis ---------- */
 let pending = null, pendingSaved = false;
 async function handleIsbn(isbn) {
-  pending = {...blankBook(), isbn, owner: settings.currentOwner, _loading: true}; pendingSaved = false;
+  pending = {...blankBook(), isbn, _loading: true}; pendingSaved = false;
   renderScanCard(); updatePause();
   let info = null; try { info = await lookup(isbn); } catch (e) {}
   if (!pending || pending.isbn !== isbn) return;
@@ -583,7 +627,10 @@ function renderScanCard() {
       <div class="muted small">ISBN ${esc(b.isbn)}${b.year ? ' · ' + esc(b.year) : ''}</div>
       ${dups.length ? `<div class="warn">Schon vorhanden bei: ${dups.map(d => esc(d.owner || '?')).join(', ')}</div>` : ''}
       ${!b.title ? `<div class="warn">${b._offline ? 'Offline – ' : ''}Keine Daten gefunden. Tippe auf „Bearbeiten“ und mach ein Foto.<div class="small" style="opacity:.75;margin-top:4px">${esc(lastLookupLog)}</div></div>` : ''}
-      <div class="chips wrap" style="margin-top:6px">${ownerChips(b.owner, 'data-powner')}</div>
+      <button type="button" class="metaline" data-sact="meta"><span class="dot" style="background:${ownerColor(b.owner)}"></span>${esc(b.owner || '–')} · ${esc(b.location || 'kein Standort')} · ${esc(readText(b.readBy))}<b>${b._meta ? 'fertig' : 'ändern'}</b></button>
+      ${b._meta ? `<div class="plabel">Gehört</div><div class="chips wrap">${ownerChips(b.owner, 'data-powner')}</div>
+      <div class="plabel">Standort</div><div class="chips wrap">${locChips(b.location, 'data-ploc')}</div>
+      <div class="plabel">Gelesen von</div><div class="chips wrap">${readChips(b.readBy, 'data-pread')}</div>` : ''}
       <div class="row" style="margin-top:6px">
       ${pendingSaved
         ? `<span class="saved">✓ Gespeichert</span><button type="button" data-sact="undo" class="btn ghost sm">Rückgängig</button><button type="button" data-sact="edit" class="btn ghost sm">Bearbeiten</button>`
@@ -594,11 +641,18 @@ function renderScanCard() {
 $('#scan-result').addEventListener('click', async e => {
   if (!pending) return;
   const o = e.target.closest('[data-powner]');
-  if (o) { pending.owner = o.dataset.powner; if (pendingSaved) pending = await saveBook(pending); renderScanCard(); return; }
+  const l = e.target.closest('[data-ploc]'), rd = e.target.closest('[data-pread]');
+  if (o || l || rd) {
+    if (o) pending.owner = o.dataset.powner;
+    if (l) pending.location = pending.location === l.dataset.ploc ? '' : l.dataset.ploc;
+    if (rd) pending.readBy = toggleName(pending.readBy, rd.dataset.pread);
+    if (pendingSaved) { const m = pending._meta; pending = await saveBook(pending); pending._meta = m; } renderScanCard(); return;
+  }
   const a = e.target.closest('[data-sact]'); if (!a) return;
   const act = a.dataset.sact;
   if (act === 'add') { if (!pending.title) { openSheet(pending, true); return; } pending = await saveBook(pending); pendingSaved = true; toast('Hinzugefügt'); }
   else if (act === 'edit') { openSheet(pending, !pendingSaved); return; }
+  else if (act === 'meta') { pending._meta = !pending._meta; }
   else if (act === 'photo') { const p = await pickPhoto(); if (p) pending.photo = p; }
   else if (act === 'discard') { pending = null; }
   else if (act === 'undo') { await deleteBook(pending.id); pending = null; toast('Rückgängig gemacht'); }
@@ -606,14 +660,17 @@ $('#scan-result').addEventListener('click', async e => {
 });
 function renderScanOwners() {
   $('#scan-owner').innerHTML = ownerChips(settings.currentOwner, 'data-cowner');
+  $('#scan-loc').innerHTML = locChips(settings.currentLocation, 'data-cloc');
+  $('#scan-read').innerHTML = readChips(joinNames(settings.currentReadBy || []), 'data-cread');
+  $('#preset-sum').innerHTML = `<span class="dot" style="background:${ownerColor(settings.currentOwner)}"></span> ${esc(settings.currentOwner || '–')} · ${esc(settings.currentLocation || 'kein Standort')} · ${esc(readText(joinNames(settings.currentReadBy || [])))}`;
   $('#autosave').checked = !!settings.autoSave;
 }
 
 /* ---------- CSV / Import / Export ---------- */
-const CSV_COLS = [['id','id'],['isbn','isbn'],['title','titel'],['authors','autor'],['publisher','verlag'],['year','jahr'],['pages','seiten'],['owner','besitzer'],['location','standort'],['lentTo','verliehen an'],['note','notiz'],['cover','cover_url'],['added','hinzugefügt']];
+const CSV_COLS = [['id','id'],['isbn','isbn'],['title','titel'],['authors','autor'],['publisher','verlag'],['year','jahr'],['pages','seiten'],['owner','besitzer'],['location','standort'],['readBy','gelesen von'],['lentTo','verliehen an'],['note','notiz'],['cover','cover_url'],['added','hinzugefügt']];
 const ALIASES = {id:['id'], isbn:['isbn','isbn13','isbn-13','isbn 13','isbn10','isbn-10','ean'], title:['titel','title','buchtitel','buch'],
   authors:['autor','autoren','author','authors','verfasser','autor(en)','autorin'], publisher:['verlag','publisher'], year:['jahr','year','erscheinungsjahr'],
-  pages:['seiten','pages','seitenzahl'], owner:['besitzer','owner','eigentümer','gehört','besitzerin'], location:['standort','ort','location','regal'],
+  pages:['seiten','pages','seitenzahl'], owner:['besitzer','owner','eigentümer','gehört','besitzerin'], location:['standort','ort','location','regal'], readBy:['gelesen von','gelesen','read','read by','gelesen?'],
   lentTo:['verliehen an','ausgeliehen an','ausgeliehen','verliehen','lent to'], note:['notiz','notizen','bemerkung','bemerkungen','note','notes','kommentar'],
   cover:['cover_url','cover','bild','image'], added:['hinzugefügt','added','erfasst','datum']};
 function toCsv(list) {
@@ -648,10 +705,10 @@ async function importBooks(incoming, defaultOwner) {
   const ids = new Set(books.map(b => b.id)), keys = new Set(books.map(dupKey)); const add = []; let skip = 0;
   for (const r of incoming) {
     const b = cleanBook({...blankBook(), ...r, id: r.id || uid()});
-    b.isbn = normIsbn(b.isbn) || cleanIsbn(b.isbn); b.owner = b.owner || defaultOwner || '';
+    b.isbn = normIsbn(b.isbn) || cleanIsbn(b.isbn); b.owner = b.owner || defaultOwner || ''; b.readBy = normReadBy(r.readBy != null ? r.readBy : r.read);
     if (!b.added) b.added = new Date().toISOString();
     if ((!b.title && !b.isbn) || ids.has(b.id) || keys.has(dupKey(b))) { skip++; continue; }
-    ids.add(b.id); keys.add(dupKey(b)); add.push(b); ensureOwner(b.owner);
+    ids.add(b.id); keys.add(dupKey(b)); add.push(b); ensureOwner(b.owner); ensureLocation(b.location);
   }
   if (add.length) await DB.putMany(add);
   books = [...add, ...books]; settings.lastChange = Date.now(); saveSettings();
@@ -706,6 +763,10 @@ function renderSettings() {
     <input type="color" value="${esc(o.color)}" data-oc="${i}" aria-label="Farbe">
     <input class="t" value="${esc(o.name)}" data-on="${i}" aria-label="Name">
     <button class="iconbtn" type="button" data-od="${i}" aria-label="Entfernen">×</button></div>`).join('');
+  $('#me').innerHTML = ownerNames().map(n => `<option ${n === settings.me ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('#locs-edit').innerHTML = settings.locations.map((n, i) => `<div class="owner-edit">
+    <input class="t" value="${esc(n)}" data-ln="${i}" aria-label="Standort">
+    <button class="iconbtn" type="button" data-ld="${i}" aria-label="Entfernen">×</button></div>`).join('');
   $('#imp-owner').innerHTML = '<option value="">– keiner –</option>' + ownerNames().map(n => `<option ${n === settings.currentOwner ? 'selected' : ''}>${esc(n)}</option>`).join('');
 }
 
@@ -731,7 +792,14 @@ function bind() {
   $('#grid').addEventListener('click', openFromList);
   $('#recent').addEventListener('click', openFromList);
   $('#backup-banner').addEventListener('click', e => { if (e.target.id === 'banner-exp') exportCsv(); });
-  $('#scan-owner').addEventListener('click', e => { const c = e.target.closest('[data-cowner]'); if (!c) return; settings.currentOwner = c.dataset.cowner; saveSettings(); renderScanOwners(); });
+  $('#presets').addEventListener('click', e => {
+    const c = e.target.closest('[data-cowner]'), l = e.target.closest('[data-cloc]'), r = e.target.closest('[data-cread]');
+    if (c) settings.currentOwner = c.dataset.cowner;
+    else if (l) settings.currentLocation = settings.currentLocation === l.dataset.cloc ? '' : l.dataset.cloc;
+    else if (r) settings.currentReadBy = splitNames(toggleName(joinNames(settings.currentReadBy || []), r.dataset.cread));
+    else return;
+    saveSettings(); renderScanOwners();
+  });
   $('#autosave').addEventListener('change', e => { settings.autoSave = e.target.checked; saveSettings(); });
   $('#cam-msg').addEventListener('click', e => { if (e.target.closest('[data-cam]')) Scanner.start(); });
   $('#isbn-form').addEventListener('submit', e => {
@@ -750,7 +818,10 @@ function bind() {
       if (!newN || settings.owners.some((o, i) => o.name === newN && i != n)) { e.target.value = oldN; toast('Name leer oder schon vergeben'); return; }
       settings.owners[n].name = newN;
       if (settings.currentOwner === oldN) settings.currentOwner = newN;
-      const changed = books.filter(b => b.owner === oldN); changed.forEach(b => b.owner = newN);
+      if (settings.me === oldN) settings.me = newN;
+      settings.currentReadBy = (settings.currentReadBy || []).map(x => x === oldN ? newN : x);
+      books.forEach(b => { const a = splitNames(b.readBy); if (a.includes(oldN)) { b.readBy = joinNames(a.map(x => x === oldN ? newN : x)); if (b.owner !== oldN) b._rn = 1; } });
+      const changed = books.filter(b => b.owner === oldN || b._rn); changed.forEach(b => { if (b.owner === oldN) b.owner = newN; delete b._rn; });
       if (changed.length) await DB.putMany(changed);
     }
     saveSettings(); renderLib(); renderSettings();
@@ -766,6 +837,28 @@ function bind() {
     let name = prompt('Name der Person:'); name = (name || '').trim(); if (!name) return;
     if (settings.owners.some(o => o.name === name)) return toast('Gibt es schon');
     ensureOwner(name); renderSettings(); renderLib();
+  });
+  $('#me').addEventListener('change', e => { settings.me = e.target.value; saveSettings(); renderLib(); });
+  const le = $('#locs-edit');
+  le.addEventListener('change', async e => {
+    const i = e.target.dataset.ln; if (i == null) return;
+    const oldN = settings.locations[i], newN = e.target.value.trim();
+    if (!newN || settings.locations.some((x, j) => x === newN && j != i)) { e.target.value = oldN; toast('Name leer oder schon vergeben'); return; }
+    settings.locations[i] = newN; if (settings.currentLocation === oldN) settings.currentLocation = newN;
+    const changed = books.filter(b => b.location === oldN); changed.forEach(b => b.location = newN);
+    if (changed.length) await DB.putMany(changed);
+    saveSettings(); renderLib(); renderSettings();
+  });
+  le.addEventListener('click', e => {
+    const i = e.target.dataset.ld; if (i == null) return;
+    const n = settings.locations[i]; if (!confirm(`Standort „${n}“ aus der Auswahl entfernen? Bücher behalten ihn.`)) return;
+    settings.locations.splice(i, 1); if (settings.currentLocation === n) settings.currentLocation = '';
+    saveSettings(); renderSettings();
+  });
+  $('#loc-add').addEventListener('click', () => {
+    const n = (prompt('Neuer Standort:') || '').trim(); if (!n) return;
+    if (settings.locations.includes(n)) return toast('Gibt es schon');
+    ensureLocation(n); renderSettings();
   });
   $('#exp-csv').addEventListener('click', exportCsv);
   $('#exp-json').addEventListener('click', exportJson);
