@@ -8,6 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="app-version" content="2026-12-20c">
 <title>Bücherregal</title>
 <style>
 :root{--paper:#f5f0e6;--card:#fffdf8;--ink:#2a241f;--muted:#7a6f63;--line:#e4dccd;--accent:#2f5d50;--accent2:#e3ece6;--danger:#a4442f;--warn:#8a5a10;--r:14px;
@@ -903,13 +904,32 @@ function makeIcon() {
   } catch (e) {}
 }
 
+/* ---------- Update-Hinweis ---------- */
+const APP_VERSION = document.querySelector('meta[name="app-version"]').content;
+let updateShown = false;
+async function checkUpdate() {
+  if (updateShown || !/^https?:/.test(location.protocol)) return;
+  try {
+    const r = await fetch(location.pathname + '?u=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
+    const m = (await r.text()).match(/name="app-version" content="([^"]+)"/);
+    if (m && m[1] !== APP_VERSION) {
+      updateShown = true;
+      const d = document.createElement('div'); d.className = 'banner';
+      d.innerHTML = '<span>Neue Version verfügbar.</span><button class="btn sm" type="button">Aktualisieren</button>';
+      d.querySelector('button').onclick = () => location.replace(location.pathname + '?v=' + m[1]);
+      $('main').prepend(d);
+    }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
+
 /* ---------- Start ---------- */
 (async () => {
   loadSettings(); makeIcon(); bind();
   try { await DB.open(); books = await DB.all(); }
   catch (e) { books = []; toast('Speicher nicht verfügbar – privater Modus?', 5000); }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-  renderLib(); renderRecent();
+  renderLib(); renderRecent(); checkUpdate();
 })();
 </script>
 </body>
