@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="2026-12-21a">
+<meta name="app-version" content="2026-12-21b">
 <title>Bücherregal</title>
 <style>
 :root{--paper:#f5f0e6;--card:#fffdf8;--ink:#2a241f;--muted:#7a6f63;--line:#e4dccd;--accent:#2f5d50;--accent2:#e3ece6;--danger:#a4442f;--warn:#8a5a10;--r:14px;
@@ -703,18 +703,24 @@ function rowsToBooks(rows) {
 }
 const dupKey = b => (b.isbn ? 'i:' + b.isbn : 't:' + String(b.title || '').toLowerCase().trim() + '|' + String(b.authors || '').toLowerCase().trim()) + '|' + (b.owner || '');
 async function importBooks(incoming, defaultOwner) {
-  const ids = new Set(books.map(b => b.id)), keys = new Set(books.map(dupKey)); const add = []; let skip = 0;
+  const ids = new Set(books.map(b => b.id)), keys = new Set(books.map(dupKey)); const add = [], upd = []; let skip = 0;
   for (const r of incoming) {
     const b = cleanBook({...blankBook(), ...r, id: r.id || uid()});
     b.isbn = normIsbn(b.isbn) || cleanIsbn(b.isbn); b.owner = b.owner || defaultOwner || ''; b.readBy = normReadBy(r.readBy != null ? r.readBy : r.read);
     if (!b.added) b.added = new Date().toISOString();
+    if (r.id && ids.has(b.id)) {  // schon vorhanden: mit Angaben aus der Datei aktualisieren, Cover/Fotos behalten
+      const ex = books.find(x => x.id === b.id); let ch = false;
+      for (const k of FIELDS) { if (['id','added','updated'].includes(k) || !b[k] || ex[k] === b[k]) continue; ex[k] = b[k]; ch = true; }
+      if (ch) { upd.push(ex); ensureOwner(ex.owner); ensureLocation(ex.location); } else skip++;
+      continue;
+    }
     if ((!b.title && !b.isbn) || ids.has(b.id) || (!r.id && keys.has(dupKey(b)))) { skip++; continue; }
     ids.add(b.id); keys.add(dupKey(b)); add.push(b); ensureOwner(b.owner); ensureLocation(b.location);
   }
-  if (add.length) await DB.putMany(add);
+  if (add.length || upd.length) await DB.putMany([...add, ...upd]);
   books = [...add, ...books]; settings.lastChange = Date.now(); saveSettings();
   renderLib(); renderRecent(); renderSettings();
-  return {added: add.length, skipped: skip};
+  return {added: add.length, updated: upd.length, skipped: skip};
 }
 async function shareOrDownload(name, text, type) {
   const blob = new Blob([text], {type});
@@ -874,7 +880,7 @@ function bind() {
         saveSettings();
       } else rows = rowsToBooks(parseCsv(text));
       const r = await importBooks(rows, $('#imp-owner').value);
-      toast(`${r.added} Bücher importiert${r.skipped ? ', ' + r.skipped + ' übersprungen' : ''}`, 4000);
+      toast(`${r.added} neu importiert${r.updated ? ', ' + r.updated + ' aktualisiert' : ''}${r.skipped ? ', ' + r.skipped + ' unverändert' : ''}`, 4000);
       if (r.added && books.some(b => b.isbn && !b.title)) $('#enrich-status').textContent = 'Tipp: fehlende Titel jetzt nachladen.';
     } catch (err) { toast('Import fehlgeschlagen: ' + (err.message || err), 5000); }
   });
