@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="2026-12-21f">
+<meta name="app-version" content="2026-12-21g">
 <title>Bücherregal</title>
 <style>
 :root{--paper:#f5f0e6;--card:#fffdf8;--ink:#2a241f;--muted:#7a6f63;--line:#e4dccd;--accent:#2f5d50;--accent2:#e3ece6;--danger:#a4442f;--warn:#8a5a10;--r:14px;
@@ -32,7 +32,11 @@ h2:first-child{margin-top:8px}
 .tabbar button.on{color:var(--accent);font-weight:600}
 .tabbar svg{width:25px;height:25px}
 .search{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);font-size:16px;font-family:inherit;color:var(--ink);-webkit-appearance:none}
-.toolbar{display:flex;gap:8px;align-items:center}
+.toolbar{display:flex;gap:6px;align-items:center}
+#libbar{max-width:900px;margin:10px auto 0}
+#libbar .search{padding:10px 12px;min-width:0;flex:1}
+#libbar select.t{flex:none;width:auto;max-width:31%;padding:10px 26px 10px 10px;font-size:15px;background-position:right 9px center}
+#libbar .chips{padding:8px 0 0}
 .toolbar select{flex:none;width:auto;padding:12px 10px}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .chips::-webkit-scrollbar{display:none}
@@ -128,14 +132,11 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 </style>
 </head>
 <body>
-<header><div class="hwrap"><h1>Bücherregal</h1><span class="sub" id="count"></span></div></header>
-
-<main>
-  <!-- BIBLIOTHEK -->
-  <section id="view-lib">
-    <div id="backup-banner"></div>
+<header><div class="hwrap"><h1>Bücherregal</h1><span class="sub" id="count"></span></div>
+  <div id="libbar">
     <div class="toolbar">
-      <input id="q" class="search" type="search" placeholder="Titel, Autor, ISBN suchen …" autocomplete="off">
+      <input id="q" class="search" type="search" placeholder="Titel, Autor, ISBN …" autocomplete="off">
+      <select id="locf" class="t" aria-label="Standort"></select>
       <select id="sort" class="t" aria-label="Sortierung">
         <option value="added">Neueste</option>
         <option value="title">Titel</option>
@@ -143,6 +144,14 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
       </select>
     </div>
     <div class="chips" id="owner-filter"></div>
+  </div>
+</header>
+
+<main>
+  <!-- BIBLIOTHEK -->
+  <section id="view-lib">
+    <div id="backup-banner"></div>
+    <div class="muted small" id="resultcount" style="margin:0 0 10px"></div>
     <div id="grid" class="grid"></div>
   </section>
 
@@ -218,6 +227,10 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
     <h2>ISBN nachschlagen</h2>
     <p class="muted">Für Bücher ohne ISBN (z. B. aus einer importierten Liste) sucht die App in der Deutschen Nationalbibliothek nach Titel, Autor, Jahr und Verlag. Eindeutige Treffer werden direkt ergänzt, unsichere zeigt sie dir zum Prüfen. Dauert ca. 1 Sekunde pro Buch – App dabei offen lassen; Anhalten und später weitermachen geht.</p>
     <div id="isbn-panel"></div>
+
+    <h2>Doppelte Bücher</h2>
+    <p class="muted">Findet Einträge mit gleicher ISBN oder gleichem Titel und Autor – über alle Personen. Echte Doppelte zusammenführen, absichtliche (z. B. jeder hat sein eigenes Exemplar) als „kein Duplikat“ markieren – dann tauchen sie hier nicht mehr auf.</p>
+    <div id="dup-panel"></div>
 
     <h2>Als App installieren</h2>
     <p class="muted"><b>iPhone:</b> in Safari auf Teilen → „Zum Home-Bildschirm“.<br><b>Android:</b> in Chrome Menü ⋮ → „Zum Startbildschirm hinzufügen“.<br>Die Daten gehören zu dieser Adresse und diesem Browser – also immer über dasselbe Icon öffnen.</p>
@@ -405,7 +418,7 @@ async function lookup(isbn) {
 }
 
 /* ---------- Darstellung ---------- */
-const state = {q: '', owner: '', sort: 'added', list: ''};
+const state = {q: '', owner: '', sort: 'added', list: '', loc: ''};
 const firstAuthor = a => String(a || '').split(/[,;]/)[0].trim();
 function lastName(a) { const f = String(a || '').split(';')[0]; if (f.includes(',') && f.split(',').length === 2 && !/\s/.test(f.split(',')[0].trim()) ) return f.split(',')[0].trim(); const w = firstAuthor(a).split(/\s+/); return w[w.length - 1] || ''; }
 function coverHtml(b, tag = true) {
@@ -424,19 +437,26 @@ function ownerNames() {
 function renderLib() {
   $('#count').textContent = books.length === 1 ? '1 Buch' : books.length + ' Bücher';
   const counts = {}; books.forEach(b => counts[b.owner] = (counts[b.owner] || 0) + 1);
-  const nWant = books.filter(b => mine(b, 'wantBy')).length, nLove = books.filter(b => mine(b, 'loveBy')).length;
+  const nWant = books.filter(b => mine(b, 'wantBy')).length, nLove = books.filter(b => mine(b, 'loveBy')).length, nUnread = books.filter(b => !readByMe(b)).length;
+  const locs = [...new Set([...settings.locations, ...books.map(b => b.location).filter(Boolean)])];
+  const locCount = {}; books.forEach(b => locCount[b.location || ''] = (locCount[b.location || ''] || 0) + 1);
+  if (state.loc && !locs.includes(state.loc) && state.loc !== '-') state.loc = '';
+  $('#locf').innerHTML = `<option value="">Alle Orte</option>` + locs.map(l => `<option value="${esc(l)}" ${state.loc === l ? 'selected' : ''}>${esc(l)} (${locCount[l] || 0})</option>`).join('') + (locCount[''] ? `<option value="-" ${state.loc === '-' ? 'selected' : ''}>ohne Standort (${locCount['']})</option>` : '');
   $('#owner-filter').innerHTML =
     `<button class="chip list ${state.list === 'want' ? 'on' : ''}" data-l="want">🔖 Will ich lesen <span class="n">${nWant}</span></button>` +
-    `<button class="chip list ${state.list === 'love' ? 'on' : ''}" data-l="love">♥ Lieblinge <span class="n">${nLove}</span></button><span class="sep"></span>` +
+    `<button class="chip list ${state.list === 'love' ? 'on' : ''}" data-l="love">♥ Lieblinge <span class="n">${nLove}</span></button>` +
+    `<button class="chip list ${state.list === 'unread' ? 'on' : ''}" data-l="unread">○ Ungelesen <span class="n">${nUnread}</span></button><span class="sep"></span>` +
     `<button class="chip ${state.owner ? '' : 'on'}" data-f="">Alle <span class="n">${books.length}</span></button>` +
     ownerNames().map(n => `<button class="chip ${state.owner === n ? 'on' : ''}" data-f="${esc(n)}"><span class="dot" style="background:${ownerColor(n)}"></span>${esc(n)} <span class="n">${counts[n] || 0}</span></button>`).join('');
   const q = state.q.trim().toLowerCase();
-  let list = books.filter(b => (!state.owner || b.owner === state.owner) && (!state.list || mine(b, state.list + 'By')) &&
+  let list = books.filter(b => (!state.owner || b.owner === state.owner) && (!state.list || (state.list === 'unread' ? !readByMe(b) : mine(b, state.list + 'By'))) && (!state.loc || (state.loc === '-' ? !b.location : b.location === state.loc)) &&
     (!q || [b.title, b.authors, b.isbn, b.publisher, b.note, b.location, b.lentTo, b.readBy ? 'gelesen ' + b.readBy : 'ungelesen', mine(b, 'wantBy') ? 'leseliste' : '', mine(b, 'loveBy') ? 'liebling lieblingsbuch' : ''].join(' ').toLowerCase().includes(q)));
   const coll = new Intl.Collator('de', {sensitivity: 'base', numeric: true});
   if (state.sort === 'title') list.sort((a, b) => coll.compare(a.title, b.title));
   else if (state.sort === 'author') list.sort((a, b) => coll.compare(lastName(a.authors), lastName(b.authors)) || coll.compare(a.title, b.title));
   else list.sort((a, b) => String(b.added).localeCompare(String(a.added)));
+  const filtered = state.q || state.owner || state.list || state.loc;
+  $('#resultcount').textContent = filtered && books.length ? `${list.length} von ${books.length} Büchern` : '';
   const g = $('#grid');
   if (!books.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="big">Noch keine Bücher</div>Tippe unten auf „Scannen“ und halte die Kamera auf den ISBN-Barcode.</div>'; }
   else if (!list.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1">' + (state.list && !state.q ? (state.list === 'want' ? 'Deine Leseliste ist leer.<br>Öffne ein Buch und tippe auf „🔖 Will ich lesen“.' : 'Noch keine Lieblingsbücher.<br>Öffne ein Buch und tippe auf „♡ Lieblingsbuch“.') : 'Nichts gefunden.') + '</div>'; }
@@ -668,6 +688,61 @@ function updatePause() {
   else camMsg('');
 }
 
+/* ---------- Doppelte finden ---------- */
+const DUP_IGNORE_KEY = 'buecherregal.dupIgnore.v1';
+function dupGroups() {
+  const parent = new Map(books.map(b => [b.id, b.id]));
+  const find = x => { while (parent.get(x) !== x) { parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  const union = (a, b) => { a = find(a); b = find(b); if (a !== b) parent.set(a, b); };
+  const seen = new Map();
+  const link = (k, id) => { if (seen.has(k)) union(seen.get(k), id); else seen.set(k, id); };
+  const au = b => nrm(lastName(b.authors));
+  for (const b of books) {
+    if (b.isbn) link('i:' + b.isbn, b.id);
+    const ft = fullTitle(b.title); if (ft.length > 3) link('t:' + ft + '|' + au(b), b.id);
+  }
+  // Titel mit Untertitel an den gleichnamigen Titel ohne Untertitel hängen (nicht untereinander)
+  for (const b of books) {
+    const ft = fullTitle(b.title), mt = mainTitle(b.title);
+    if (mt.length > 3 && mt !== ft && seen.has('t:' + mt + '|' + au(b))) union(seen.get('t:' + mt + '|' + au(b)), b.id);
+  }
+  const groups = new Map(); for (const b of books) { const r = find(b.id); if (!groups.has(r)) groups.set(r, []); groups.get(r).push(b); }
+  const ign = new Set(lsGet(DUP_IGNORE_KEY, []));
+  return [...groups.values()].filter(g => g.length > 1).map(g => ({sig: g.map(b => b.id).sort().join('|'), books: g}))
+    .filter(g => !ign.has(g.sig)).sort((a, b) => coll.compare(a.books[0].title, b.books[0].title));
+}
+const coll = new Intl.Collator('de', {sensitivity: 'base', numeric: true});
+let dupOpen = false;
+function renderDups() {
+  const el = $('#dup-panel'); if (!el) return;
+  const groups = dupGroups(), nIgn = lsGet(DUP_IGNORE_KEY, []).length;
+  el.innerHTML = `<div class="row"><button class="btn ${dupOpen ? 'ghost' : 'sec'}" type="button" data-dup="toggle">${dupOpen ? 'Liste schließen' : 'Doppelte anzeigen (' + groups.length + ')'}</button>
+      ${nIgn ? `<button class="btn ghost sm" type="button" data-dup="unignore">${nIgn} als „kein Duplikat“ markiert – zurücksetzen</button>` : ''}</div>
+    ${dupOpen ? (groups.length ? groups.map(g => `<div class="card" style="margin-top:10px;padding:10px 12px">
+      ${g.books.map(b => `<div class="list-row" style="cursor:default;align-items:flex-start">${coverHtml(b, false)}<div class="info">
+        <div class="btitle" style="margin:0">${esc(b.title)}</div>
+        <div class="muted small">${esc(b.authors || '–')} · ${esc(b.publisher || '–')} · ${esc(b.year || '–')}${b.isbn ? ' · ' + esc(b.isbn) : ''}</div>
+        <div class="muted small"><span class="dot" style="background:${ownerColor(b.owner)}"></span> ${esc(b.owner || '–')} · ${esc(b.location || 'kein Standort')}${b.note ? ' · ' + esc(b.note) : ''}</div></div>
+        <button class="btn ghost sm" type="button" data-dup="keep" data-sig="${esc(g.sig)}" data-id="${esc(b.id)}">Diesen behalten</button></div>`).join('')}
+      <div class="row" style="margin-top:8px"><button class="btn sec sm" type="button" data-dup="ignore" data-sig="${esc(g.sig)}">✓ Kein Duplikat – alle behalten</button></div>
+      </div>`).join('') : '<p class="muted">Keine (weiteren) Doppelten gefunden. 🎉</p>') : ''}`;
+}
+async function dupClick(e) {
+  const t = e.target.closest('[data-dup]'); if (!t) return;
+  const a = t.dataset.dup;
+  if (a === 'toggle') dupOpen = !dupOpen;
+  if (a === 'ignore') { const ign = lsGet(DUP_IGNORE_KEY, []); ign.push(t.dataset.sig); lsSet(DUP_IGNORE_KEY, ign); toast('Als „kein Duplikat“ gemerkt'); }
+  if (a === 'unignore') { if (!confirm('Alle „kein Duplikat“-Markierungen zurücksetzen?')) return; lsSet(DUP_IGNORE_KEY, []); }
+  if (a === 'keep') {
+    const g = dupGroups().find(x => x.sig === t.dataset.sig); if (!g) return;
+    const keep = g.books.find(b => b.id === t.dataset.id), rest = g.books.filter(b => b.id !== keep.id);
+    if (!confirm(`„${keep.title}“ (${keep.owner || '–'}, ${keep.location || 'kein Standort'}) behalten und ${rest.length} ${rest.length === 1 ? 'Eintrag' : 'Einträge'} darin aufgehen lassen?\n\nFehlende Angaben (ISBN, Cover, Notizen, gelesen …) werden übernommen, die anderen Einträge gelöscht.`)) return;
+    let k = keep; for (const r of rest) k = await mergeInto(k, r, true);
+    toast('Zusammengeführt');
+  }
+  renderDups();
+}
+
 /* ---------- Lese ich ---------- */
 const whereText = b => [b.location, b.owner && b.owner !== settings.me ? 'gehört ' + b.owner : ''].filter(Boolean).join(' · ');
 function renderReading() {
@@ -698,18 +773,24 @@ async function readingAction(id, act) {
 
 /* ---------- Gleiche Bücher finden & zusammenführen ---------- */
 const mainTitle = t => String(t || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s[–-]\s|:|\(/)[0].replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+const fullTitle = t => String(t || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+// gleich, wenn ganzer Titel gleich – oder einer nur einen Untertitel mehr hat als der andere
+function sameTitle(a, b) {
+  const fa = fullTitle(a), fb = fullTitle(b); if (fa.length < 3 || fb.length < 3) return false;
+  return fa === fb || mainTitle(a) === fb || mainTitle(b) === fa;
+}
 function findMatches(b) {
-  const mt = mainTitle(b.title), ln = lastName(b.authors).toLowerCase();
+  const ln = lastName(b.authors).toLowerCase();
   return books.filter(x => x.id !== b.id && (
     (b.isbn && x.isbn === b.isbn) ||
-    (mt.length > 3 && mainTitle(x.title) === mt && (!ln || !x.authors || lastName(x.authors).toLowerCase() === ln))));
+    (sameTitle(b.title, x.title) && (!ln || !x.authors || lastName(x.authors).toLowerCase() === ln))));
 }
 const genitive = n => /[sßxz]$/i.test(n) ? n + '’' : n + 's';
 // src geht in target auf: fehlende Angaben ergänzen, Standort von src übernehmen, src löschen
-async function mergeInto(target, src) {
+async function mergeInto(target, src, keepLocation = false) {
   const t = {...target};
   for (const k of ['isbn','title','authors','publisher','year','pages','cover','photo','note','lentTo']) if (!t[k] && src[k]) t[k] = src[k];
-  if (src.location) t.location = src.location;
+  if (src.location && (!keepLocation || !t.location)) t.location = src.location;
   for (const f of ['readBy', 'readingBy', 'wantBy', 'loveBy']) t[f] = joinNames([...splitNames(t[f]), ...splitNames(src[f])]);
   const saved = await saveBook(t);
   if (books.some(x => x.id === src.id)) await deleteBook(src.id);
@@ -1046,6 +1127,7 @@ function renderSettings() {
     <input class="t" value="${esc(o.name)}" data-on="${i}" aria-label="Name">
     <button class="iconbtn" type="button" data-od="${i}" aria-label="Entfernen">×</button></div>`).join('');
   if (!isbnRun) renderIsbnPanel();
+  renderDups();
   $('#me').innerHTML = ownerNames().map(n => `<option ${n === settings.me ? 'selected' : ''}>${esc(n)}</option>`).join('');
   $('#locs-edit').innerHTML = settings.locations.map((n, i) => `<div class="owner-edit">
     <input class="t" value="${esc(n)}" data-ln="${i}" aria-label="Standort">
@@ -1057,6 +1139,7 @@ function renderSettings() {
 let currentTab = 'lib';
 function showTab(t) {
   currentTab = t;
+  $('#libbar').hidden = t !== 'lib';
   ['lib', 'reading', 'scan', 'settings'].forEach(x => { $('#view-' + x).hidden = x !== t; $(`.tabbar [data-tab="${x}"]`).classList.toggle('on', x === t); });
   if (t === 'scan') { renderScanOwners(); renderRecent(); Scanner.start(); } else Scanner.stop();
   if (t === 'settings') renderSettings();
@@ -1069,11 +1152,12 @@ function bind() {
     try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); actx.resume(); } catch (err) {}
     showTab(b.dataset.tab);
   });
-  $('#q').addEventListener('input', e => { state.q = e.target.value; renderLib(); });
+  $('#q').addEventListener('input', e => { state.q = e.target.value; renderLib(); window.scrollTo(0, 0); });
   $('#sort').addEventListener('change', e => { state.sort = e.target.value; renderLib(); });
+  $('#locf').addEventListener('change', e => { state.loc = e.target.value; renderLib(); window.scrollTo(0, 0); });
   $('#owner-filter').addEventListener('click', e => {
-    const l = e.target.closest('[data-l]'); if (l) { state.list = state.list === l.dataset.l ? '' : l.dataset.l; renderLib(); return; }
-    const c = e.target.closest('[data-f]'); if (c) { state.owner = c.dataset.f; renderLib(); }
+    const l = e.target.closest('[data-l]'); if (l) { state.list = state.list === l.dataset.l ? '' : l.dataset.l; renderLib(); window.scrollTo(0, 0); return; }
+    const c = e.target.closest('[data-f]'); if (c) { state.owner = c.dataset.f; renderLib(); window.scrollTo(0, 0); }
   });
   const openFromList = e => { const c = e.target.closest('[data-id]'); if (!c) return; const b = books.find(x => x.id === c.dataset.id); if (b) openSheet(b, false); };
   $('#grid').addEventListener('click', openFromList);
@@ -1172,6 +1256,7 @@ function bind() {
   });
   $('#enrich').addEventListener('click', enrichMissing);
   $('#isbn-panel').addEventListener('click', isbnPanelClick);
+  $('#dup-panel').addEventListener('click', dupClick);
   $('#wipe').addEventListener('click', async () => {
     if (!books.length) return toast('Schon leer');
     if (!confirm(`Wirklich alle ${books.length} Bücher von diesem Gerät löschen?`)) return;
