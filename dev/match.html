@@ -643,12 +643,170 @@ async function enrichMissing() {
   btn.disabled = false; st.textContent = `Fertig: ${fixed} ergänzt.`; renderLib(); renderRecent();
 }
 
+/* ---------- ISBN-Rückwärtssuche (DNB) ---------- */
+const nrm = t => String(t || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+function bigr(s) { s = ' ' + s + ' '; const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const g = s.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1); } return m; }
+function sim(a, b) {
+  a = nrm(a); b = nrm(b); if (!a || !b) return 0; if (a === b) return 1;
+  const A = bigr(a), B = bigr(b); let i = 0, n = 0;
+  for (const v of A.values()) n += v; for (const v of B.values()) n += v;
+  for (const [g, v] of A) i += Math.min(v, B.get(g) || 0); return 2 * i / n;
+}
+const STOPW = new Set('der die das und ein eine einer eines den dem des von vom im in am an zum zur mit auf fur uber aus bei nach the a of and le la les et'.split(' '));
+const headTitle = t => String(t || '').split(/\s[–-]\s|:|\(|\./)[0];
+const qWords = t => String(headTitle(t)).toLowerCase().replace(/[^\p{L}\p{N} ]/gu, ' ').split(/\s+/).filter(w => w.length > 2 && !STOPW.has(nrm(w))).slice(0, 4);
+const lastNames = a => String(a || '').split(/\s*[,;]\s*|\s+und\s+|\s*\/\s*/).map(x => x.trim()).filter(Boolean).map(x => { const w = x.split(/\s+/); return w[w.length - 1]; }).filter(w => w.length > 1);
+const pubCore = p => nrm(String(p || '').split(',')[0].replace(/verlag(s|shaus|sanstalt|sgesellschaft)?|buchverlag|gmbh|ag\b|kg\b|edition|co\b|nachf/gi, ' '));
+function pubScore(a, b) {
+  const A = pubCore(a), B = pubCore(b); if (!A || !B) return 0;
+  const tA = A.split(' ').filter(w => w.length > 3), tB = B.split(' ').filter(w => w.length > 3);
+  const tok = tA.some(w => tB.some(v => sim(w, v) > 0.8)) ? 0.8 : 0;
+  return Math.max(sim(A, B), tok);
+}
+function lev(a, b) { const d = Array.from({length: a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[a.length][b.length]; }
+function parseMarcAll(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml'); const out = [];
+  for (const r of doc.getElementsByTagNameNS('*', 'record')) {
+    const dfs = [...r.getElementsByTagNameNS('*', 'datafield')]; if (!dfs.length) continue;
+    const fields = tag => dfs.filter(d => d.getAttribute('tag') === tag);
+    const subs = (f, code) => f ? [...f.getElementsByTagNameNS('*', 'subfield')].filter(s => s.getAttribute('code') === code).map(s => s.textContent) : [];
+    const sub = (f, code) => subs(f, code)[0] || '';
+    const tidy = v => String(v || '').replace(/[\u0098\u009C]/g, '').replace(/\s*[\/:;,=.]\s*$/, '').trim();
+    const fmt = [...fields('300'), ...fields('337'), ...fields('338')].map(f => sub(f, 'a')).join(' ');
+    if (/Online|CD|DVD|Audio|MP3|Kassette|Tonträger|Datenträger|Video/i.test(fmt)) continue;
+    const isbns = [];
+    for (const f of fields('020')) for (const v of [...subs(f, 'a'), ...subs(f, '9')]) {
+      const d = cleanIsbn(v); const n = normIsbn(d.slice(0, 13).length === 13 ? d.slice(0, 13) : d.slice(0, 10)); if (n && !isbns.includes(n)) isbns.push(n);
+    }
+    const t = fields('245')[0];
+    const people = [...fields('100'), ...fields('700')].map(f => flipName(tidy(sub(f, 'a')))).filter(Boolean);
+    const pub = fields('264')[0] || fields('260')[0];
+    out.push({title: [tidy(sub(t, 'a')), tidy(sub(t, 'b'))].filter(Boolean).join(' – '), authors: [...new Set(people)].join(', '),
+      publisher: tidy(sub(pub, 'b')), year: (sub(pub, 'c').match(/\d{4}/) || [''])[0], pages: (sub(fields('300')[0], 'a').match(/(\d+)\s*S/) || [])[1] || '', isbns});
+  }
+  return out;
+}
+async function dnbQuery(cql, max = 40) {
+  const url = 'https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&recordSchema=MARC21-xml&maximumRecords=' + max + '&query=' + encodeURIComponent(cql);
+  return parseMarcAll(await fetchText(url, 15000));
+}
+function scoreCand(b, c, oldDigits) {
+  const ts = Math.max(sim(b.title, c.title), sim(headTitle(b.title), headTitle(c.title)));
+  const bl = lastNames(b.authors), cl = lastNames(c.authors);
+  const as = bl.length ? (cl.length ? Math.max(...bl.map(x => Math.max(...cl.map(y => sim(x, y))))) : 0.5) : null;
+  const ys = b.year && c.year ? (b.year === c.year ? 1 : Math.abs(+b.year - +c.year) <= 1 ? 0.5 : 0) : null;
+  const ps = pubScore(b.publisher, c.publisher);
+  const typo = oldDigits && c.isbns.some(i => lev(oldDigits, oldDigits.length === 10 ? (isbn10(i) || i) : i) <= 2);
+  return {ts, as, ys, ps, typo};
+}
+function rate(s) {
+  if (!(s.ts >= (s.typo ? 0.55 : 0.75)) || (s.as != null && s.as < 0.65)) return 0;
+  if (s.typo) return 3;
+  if (s.ys === 1 && s.ps >= 0.5) return 3;
+  if ((s.ys === 1 && (s.as != null || s.ps >= 0.5)) || (s.ys == null && s.as != null && s.ps >= 0.6)) return 2;
+  return 1;
+}
+async function reverseIsbn(b) {
+  const oldDigits = (() => { const m = String(b.note || '').match(/laut Liste: ([0-9Xx\- ]{9,})/); if (!m) return ''; const d = cleanIsbn(m[1]); return d.length >= 9 ? d : ''; })();
+  const tw = qWords(b.title), ln = String(lastNames(b.authors)[0] || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const qs = [];
+  if (oldDigits.length === 13 && /^97[89]/.test(oldDigits)) { const f = oldDigits.slice(0, 12) + check13(oldDigits.slice(0, 12)); if (f !== oldDigits) qs.push('num=' + f); }
+  if (oldDigits.length === 10 && /^\d{9}/.test(oldDigits)) { const p = '978' + oldDigits.slice(0, 9); qs.push('num=' + p + check13(p)); }
+  const T = tw.map(w => 'tit=' + w).join(' and ');
+  if (T && b.year) qs.push(T + ' and jhr=' + b.year);
+  if (T && ln) qs.push(T + ' and per=' + ln);
+  if (ln && b.year) qs.push('per=' + ln + ' and jhr=' + b.year);
+  if (T && !ln && !b.year) qs.push(T);
+  let best = null, others = 0, tried = 0;
+  for (const q of qs) {
+    let cands; try { cands = await dnbQuery(q); tried++; } catch (e) { continue; }
+    for (const c of cands) {
+      if (!c.isbns.length) continue;
+      const s = scoreCand(b, c, oldDigits), r = rate(s);
+      if (r === 1) others++;
+      if (r > 1 && (!best || r > best.r || (r === best.r && s.ts + s.ps > best.s.ts + best.s.ps))) best = {r, s, c};
+    }
+    if (best && best.r === 3) break;
+  }
+  return best ? {level: best.r === 3 ? 'sicher' : 'wahrscheinlich', isbn: best.c.isbns.find(i => i.startsWith('9783')) || best.c.isbns[0], cand: best.c, s: best.s} : {level: others ? 'andere Ausgabe' : 'nichts', tried};
+}
+
+const ISBN_SKIP_KEY = 'buecherregal.isbnChecked.v1', ISBN_REVIEW_KEY = 'buecherregal.isbnReview.v1';
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k) || 'null') || d; } catch (e) { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let isbnRun = false;
+const isbnTodo = () => { const done = new Set(lsGet(ISBN_SKIP_KEY, [])); return books.filter(b => !b.isbn && b.title && !done.has(b.id)); };
+async function applyMatch(b, f) {
+  const c = {...b, isbn: f.isbn};
+  if (!c.pages && f.pages) c.pages = f.pages;
+  if (!c.publisher && f.publisher) c.publisher = f.publisher;
+  if (!c.year && f.year) c.year = f.year;
+  if (!c.authors && f.authors) c.authors = f.authors;
+  c.note = [c.note, 'ISBN per DNB-Abgleich ergänzt'].filter(Boolean).join(' · ');
+  return saveBook(c);
+}
+function renderIsbnPanel(status) {
+  const el = $('#isbn-panel'); if (!el) return;
+  const review = lsGet(ISBN_REVIEW_KEY, []).filter(r => books.some(b => b.id === r.id && !b.isbn));
+  const todo = isbnTodo().length;
+  el.innerHTML = `<div class="row">
+      <button class="btn ${isbnRun ? 'ghost' : 'sec'}" type="button" data-isbn="${isbnRun ? 'stop' : 'run'}">${isbnRun ? 'Anhalten' : 'ISBNs suchen (' + todo + ' Bücher)'}</button>
+      ${!isbnRun && !todo && books.some(b => !b.isbn) ? '<button class="btn ghost sm" type="button" data-isbn="reset">Nochmal alle prüfen</button>' : ''}
+    </div>
+    <div class="muted small" style="margin-top:6px">${esc(status || '')}</div>
+    ${review.length ? `<h2 style="font-size:16px">Bitte prüfen (${review.length}) <button class="btn sm" type="button" data-isbn="all" style="float:right">Alle übernehmen</button></h2>
+      <p class="muted small">Gleicher Titel, Autor und Jahr – aber anderer Verlag (oft eine Buchclub-Ausgabe). Übernehmen ergänzt ISBN und Cover dieser Ausgabe.</p>` : ''}
+    ${review.map(r => { const b = books.find(x => x.id === r.id); return `<div class="card" style="margin-top:8px;padding:10px 12px;font-size:13px">
+      <div><b>${esc(b.title)}</b> · ${esc(b.authors)}</div>
+      <div class="muted small">Liste: ${esc(b.publisher || '–')} · ${esc(b.year || '–')}</div>
+      <div class="muted small">DNB: ${esc(r.publisher || '–')} · ${esc(r.year || '–')} · ${esc(r.title)} · ISBN ${esc(r.isbn)}</div>
+      <div class="row" style="margin-top:6px"><button class="btn sm" type="button" data-isbn="ok" data-rid="${esc(r.id)}">✓ Übernehmen</button><button class="btn ghost sm" type="button" data-isbn="no" data-rid="${esc(r.id)}">✗ Passt nicht</button></div></div>`; }).join('')}`;
+}
+async function runIsbnSearch() {
+  if (isbnRun) return; isbnRun = true;
+  const todo = isbnTodo(); const done = lsGet(ISBN_SKIP_KEY, []); let review = lsGet(ISBN_REVIEW_KEY, []);
+  let i = 0, sure = 0, prob = 0, other = 0, none = 0, err = 0;
+  const status = () => `${i} / ${todo.length} geprüft · ${sure} sicher ergänzt · ${prob} zum Prüfen · ${other} nur andere Ausgaben · ${none} nicht gefunden${err ? ' · ' + err + ' Fehler' : ''}`;
+  renderIsbnPanel('Starte …');
+  const worker = async () => {
+    while (isbnRun && i < todo.length) {
+      const b = todo[i++]; let r;
+      try { r = await reverseIsbn(b); } catch (e) { err++; continue; }
+      if (r.level === 'nichts' && !r.tried) { err++; continue; }  // Netzfehler: später nochmal
+      if (r.level === 'sicher') { const cur = books.find(x => x.id === b.id); if (cur && !cur.isbn) { await applyMatch(cur, {...r.cand, isbn: r.isbn}); sure++; } }
+      else if (r.level === 'wahrscheinlich') { review = review.filter(x => x.id !== b.id); review.push({id: b.id, isbn: r.isbn, title: r.cand.title, authors: r.cand.authors, publisher: r.cand.publisher, year: r.cand.year, pages: r.cand.pages}); lsSet(ISBN_REVIEW_KEY, review); prob++; }
+      else if (r.level === 'andere Ausgabe') other++; else none++;
+      done.push(b.id); lsSet(ISBN_SKIP_KEY, done);
+      if (currentTab === 'settings') renderIsbnPanel(status());
+    }
+  };
+  await Promise.all([worker(), worker()]);
+  const finished = i >= todo.length; isbnRun = false;
+  renderIsbnPanel((finished ? 'Fertig: ' : 'Angehalten: ') + status());
+  if (finished && sure && confirm(sure + ' ISBNs ergänzt. Jetzt Cover und fehlende Daten dafür nachladen?')) enrichMissing();
+}
+async function isbnPanelClick(e) {
+  const t = e.target.closest('[data-isbn]'); if (!t) return;
+  const a = t.dataset.isbn;
+  if (a === 'run') { if (!navigator.onLine) return toast('Keine Internetverbindung'); runIsbnSearch(); return; }
+  if (a === 'stop') { isbnRun = false; return; }
+  if (a === 'reset') { if (confirm('Alle Bücher ohne ISBN nochmal prüfen?')) { lsSet(ISBN_SKIP_KEY, []); renderIsbnPanel(); } return; }
+  let review = lsGet(ISBN_REVIEW_KEY, []);
+  const take = async r => { const b = books.find(x => x.id === r.id); if (b && !b.isbn) await applyMatch(b, r); };
+  if (a === 'ok') { const r = review.find(x => x.id === t.dataset.rid); if (r) await take(r); review = review.filter(x => x.id !== t.dataset.rid); }
+  if (a === 'no') review = review.filter(x => x.id !== t.dataset.rid);
+  if (a === 'all') { if (!confirm(review.length + ' Vorschläge übernehmen?')) return; for (const r of review) await take(r); review = []; }
+  lsSet(ISBN_REVIEW_KEY, review); renderIsbnPanel(a === 'all' || a === 'ok' ? 'Übernommen. Cover holt „Fehlende Daten nachladen“.' : '');
+}
+
 /* ---------- Einstellungen ---------- */
 function renderSettings() {
   $('#owners-edit').innerHTML = settings.owners.map((o, i) => `<div class="owner-edit">
     <input type="color" value="${esc(o.color)}" data-oc="${i}" aria-label="Farbe">
     <input class="t" value="${esc(o.name)}" data-on="${i}" aria-label="Name">
     <button class="iconbtn" type="button" data-od="${i}" aria-label="Entfernen">×</button></div>`).join('');
+  if (!isbnRun) renderIsbnPanel();
   $('#me').innerHTML = ownerNames().map(n => `<option ${n === settings.me ? 'selected' : ''}>${esc(n)}</option>`).join('');
   $('#locs-edit').innerHTML = settings.locations.map((n, i) => `<div class="owner-edit">
     <input class="t" value="${esc(n)}" data-ln="${i}" aria-label="Standort">
@@ -774,6 +932,7 @@ function bind() {
     } catch (err) { toast('Import fehlgeschlagen: ' + (err.message || err), 5000); }
   });
   $('#enrich').addEventListener('click', enrichMissing);
+  $('#isbn-panel').addEventListener('click', isbnPanelClick);
   $('#wipe').addEventListener('click', async () => {
     if (!books.length) return toast('Schon leer');
     if (!confirm(`Wirklich alle ${books.length} Bücher von diesem Gerät löschen?`)) return;
@@ -818,93 +977,8 @@ async function checkUpdate() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 
-/* ---------- ISBN-Rückwärtssuche (DNB) ---------- */
-const nrm = t => String(t || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
-function bigr(s) { s = ' ' + s + ' '; const m = new Map(); for (let i = 0; i < s.length - 1; i++) { const g = s.slice(i, i + 2); m.set(g, (m.get(g) || 0) + 1); } return m; }
-function sim(a, b) {
-  a = nrm(a); b = nrm(b); if (!a || !b) return 0; if (a === b) return 1;
-  const A = bigr(a), B = bigr(b); let i = 0, n = 0;
-  for (const v of A.values()) n += v; for (const v of B.values()) n += v;
-  for (const [g, v] of A) i += Math.min(v, B.get(g) || 0); return 2 * i / n;
-}
-const STOPW = new Set('der die das und ein eine einer eines den dem des von vom im in am an zum zur mit auf fur uber aus bei nach the a of and le la les et'.split(' '));
-const headTitle = t => String(t || '').split(/\s[–-]\s|:|\(|\./)[0];
-const titleWords = t => nrm(headTitle(t)).split(' ').filter(w => w.length > 2 && !STOPW.has(w)).slice(0, 4);
-const lastNames = a => String(a || '').split(/\s*[,;]\s*|\s+und\s+|\s*\/\s*/).map(x => x.trim()).filter(Boolean).map(x => { const w = x.split(/\s+/); return w[w.length - 1]; }).filter(w => w.length > 1);
-const pubCore = p => nrm(String(p || '').split(',')[0].replace(/verlag(s|shaus|sanstalt|sgesellschaft)?|buchverlag|gmbh|ag\b|kg\b|edition|co\b|nachf/gi, ' '));
-function pubScore(a, b) {
-  const A = pubCore(a), B = pubCore(b); if (!A || !B) return 0;
-  const tA = A.split(' ').filter(w => w.length > 3), tB = B.split(' ').filter(w => w.length > 3);
-  const tok = tA.some(w => tB.some(v => sim(w, v) > 0.8)) ? 0.8 : 0;
-  return Math.max(sim(A, B), tok);
-}
-function lev(a, b) { const d = Array.from({length: a.length + 1}, (_, i) => [i]); for (let j = 1; j <= b.length; j++) d[0][j] = j;
-  for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i-1][j] + 1, d[i][j-1] + 1, d[i-1][j-1] + (a[i-1] === b[j-1] ? 0 : 1)); return d[a.length][b.length]; }
-function parseMarcAll(xml) {
-  const doc = new DOMParser().parseFromString(xml, 'application/xml'); const out = [];
-  for (const r of doc.getElementsByTagNameNS('*', 'record')) {
-    const dfs = [...r.getElementsByTagNameNS('*', 'datafield')]; if (!dfs.length) continue;
-    const fields = tag => dfs.filter(d => d.getAttribute('tag') === tag);
-    const subs = (f, code) => f ? [...f.getElementsByTagNameNS('*', 'subfield')].filter(s => s.getAttribute('code') === code).map(s => s.textContent) : [];
-    const sub = (f, code) => subs(f, code)[0] || '';
-    const tidy = v => String(v || '').replace(/[\u0098\u009C]/g, '').replace(/\s*[\/:;,=.]\s*$/, '').trim();
-    const fmt = [...fields('300'), ...fields('337'), ...fields('338')].map(f => sub(f, 'a')).join(' ');
-    if (/Online|CD|DVD|Audio|MP3|Kassette|Tonträger|Datenträger|Video/i.test(fmt)) continue;
-    const isbns = [];
-    for (const f of fields('020')) for (const v of [...subs(f, 'a'), ...subs(f, '9')]) {
-      const d = cleanIsbn(v); const n = normIsbn(d.slice(0, 13).length === 13 ? d.slice(0, 13) : d.slice(0, 10)); if (n && !isbns.includes(n)) isbns.push(n);
-    }
-    const t = fields('245')[0];
-    const people = [...fields('100'), ...fields('700')].map(f => flipName(tidy(sub(f, 'a')))).filter(Boolean);
-    const pub = fields('264')[0] || fields('260')[0];
-    out.push({title: [tidy(sub(t, 'a')), tidy(sub(t, 'b'))].filter(Boolean).join(' – '), authors: [...new Set(people)].join(', '),
-      publisher: tidy(sub(pub, 'b')), year: (sub(pub, 'c').match(/\d{4}/) || [''])[0], pages: (sub(fields('300')[0], 'a').match(/(\d+)\s*S/) || [])[1] || '', isbns});
-  }
-  return out;
-}
-async function dnbQuery(cql, max = 40) {
-  const url = 'https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&recordSchema=MARC21-xml&maximumRecords=' + max + '&query=' + encodeURIComponent(cql);
-  return parseMarcAll(await fetchText(url, 15000));
-}
-function scoreCand(b, c, oldDigits) {
-  const ts = Math.max(sim(b.title, c.title), sim(headTitle(b.title), headTitle(c.title)));
-  const bl = lastNames(b.authors), cl = lastNames(c.authors);
-  const as = bl.length ? (cl.length ? Math.max(...bl.map(x => Math.max(...cl.map(y => sim(x, y))))) : 0.5) : null;
-  const ys = b.year && c.year ? (b.year === c.year ? 1 : Math.abs(+b.year - +c.year) <= 1 ? 0.5 : 0) : null;
-  const ps = pubScore(b.publisher, c.publisher);
-  const typo = oldDigits && c.isbns.some(i => lev(oldDigits, oldDigits.length === 10 ? (isbn10(i) || i) : i) <= 2);
-  return {ts, as, ys, ps, typo};
-}
-function rate(s) {
-  if (!(s.ts >= (s.typo ? 0.55 : 0.75)) || (s.as != null && s.as < 0.65)) return 0;
-  if (s.typo) return 3;
-  if (s.ys === 1 && s.ps >= 0.5) return 3;
-  if (s.ys === 1 || (s.ys == null && s.ps >= 0.6)) return 2;
-  return 1;
-}
-async function reverseIsbn(b) {
-  const oldDigits = (() => { const m = String(b.note || '').match(/laut Liste: ([0-9Xx\- ]{9,})/); if (!m) return ''; const d = cleanIsbn(m[1]); return d.length >= 9 ? d : ''; })();
-  const tw = titleWords(b.title), ln = lastNames(b.authors)[0];
-  const qs = [];
-  const T = tw.map(w => 'tit=' + w).join(' and ');
-  if (T && b.year) qs.push(T + ' and jhr=' + b.year);
-  if (ln && b.year) qs.push('per=' + nrm(ln) + ' and jhr=' + b.year);
-  if (T) qs.push(T + (ln ? ' and per=' + nrm(ln) : ''));
-  let best = null, others = 0, tried = 0;
-  for (const q of qs) {
-    let cands; try { cands = await dnbQuery(q); tried++; } catch (e) { continue; }
-    for (const c of cands) {
-      if (!c.isbns.length) continue;
-      const s = scoreCand(b, c, oldDigits), r = rate(s);
-      if (r === 1) others++;
-      if (r > 1 && (!best || r > best.r || (r === best.r && s.ts + s.ps > best.s.ts + best.s.ps))) best = {r, s, c};
-    }
-    if (best && best.r === 3) break;
-  }
-  return best ? {level: best.r === 3 ? 'sicher' : 'wahrscheinlich', isbn: best.c.isbns.find(i => i.startsWith('9783')) || best.c.isbns[0], cand: best.c, s: best.s} : {level: others ? 'andere Ausgabe' : 'nichts', tried};
-}
 
 const S=[{"id": "sanja-liste-336", "title": "Venedig", "authors": "", "publisher": "GU-Verlag, München", "year": "1997", "note": "Nr. 336 · Reise/Reiseführer"}, {"id": "sanja-liste-422", "title": "Van Gogh - Die Wege des Lichtes in pays d'Arles", "authors": "Raymond Rousset", "publisher": "l'Imprimerie de Monaco", "year": "1990", "note": "Nr. 422 · Kunst/Kultur/Bildband"}, {"id": "sanja-liste-118", "title": "Der Überläufer", "authors": "Colin Frobes", "publisher": "Hoffmann & Campe Verlag, Hamburg", "year": "1986", "note": "Nr. 118 · Roman"}, {"id": "sanja-liste-518", "title": "Die Schlösser der Loire", "authors": "A. Mosler, Th. Droste", "publisher": "Verlag C.J. Bucher, München", "year": "1984", "note": "Nr. 518 · Kunst/Kultur/Bildband"}, {"id": "sanja-liste-632", "title": "Lena", "authors": "Hanna Johansen", "publisher": "Carl Hanser Verlag, München/Wien", "year": "2002", "note": "Nr. 632 · Roman"}, {"id": "sanja-liste-187", "title": "Die Rakete und das Reich", "authors": "Michael J. Neufeld", "publisher": "Brandenburgisches Verlagshaus, Berlin", "year": "1997", "note": "Nr. 187 · Roman"}, {"id": "sanja-liste-103", "title": "Dornenvögel", "authors": "Colleen McCullough", "publisher": "Carl Bertelsmann Verlag, München", "year": "1977", "note": "Nr. 103 · Roman"}, {"id": "sanja-liste-76", "title": "Schatten im Paradies", "authors": "Erich Maria Remarque", "publisher": "Neuer Kaiser Verlag, Klagenfurt", "year": "1971", "note": "Nr. 76 · Roman"}, {"id": "sanja-liste-21", "title": "Was gestern noch als Wunder galt", "authors": "Werner Keller", "publisher": "Scholler Verlag , Zürich", "year": "1973", "note": "Nr. 21 · Sachbuch"}, {"id": "sanja-liste-525", "title": "Fürstentum Liechtenstein", "authors": "", "publisher": "Löbl-Schreyer Verlag", "year": "", "note": "Nr. 525 · Kunst/Kultur/Bildband"}, {"id": "sanja-liste-745", "title": "Neue Vahr Süd", "authors": "Sven Regener", "publisher": "Eichborn Verlag, Frankfurt/Main", "year": "2004", "note": "Nr. 745 · Roman"}, {"id": "sanja-liste-402", "title": "Contes", "authors": "Guy de Maupassant", "publisher": "G. Freitag Verlag, München 7. Auflage - Nachdruck", "year": "", "note": "Nr. 402 · franz. Literatur · Nr./ISBN laut Liste: 34 663 K-10-71"}, {"id": "sanja-liste-67", "title": "Andorra", "authors": "Max Frisch", "publisher": "Surkamp Verlag, Frankfurt", "year": "1971", "note": "Nr. 67 · Theater"}, {"id": "sanja-liste-288", "title": "Gartenarbeit - leicht gemacht", "authors": "", "publisher": "Verlag Das Beste, Stuttgart-Zürich-Wien", "year": "1990", "note": "Nr. 288 · Sachbuch"}, {"id": "sanja-liste-698", "title": "Mitternachtsfalken", "authors": "Ken Follett", "publisher": "Gustav Lübbe Verlag, Bergisch Gladbach", "year": "2003", "note": "Nr. 698 · Roman"}, {"id": "sanja-liste-725", "title": "Der Vorleser", "authors": "Bernhard Schlink", "publisher": "Diogenes Verlag AG, Zürich", "year": "1997", "note": "Nr. 725 · Roman · detebe 22 953"}, {"id": "sanja-liste-480", "title": "Wien 1850 - 1930 Architektur", "authors": "Peter Haiko", "publisher": "Edition Ch. Brandstätter, Wien - 1. Auflage", "year": "1992", "note": "Nr. 480 · Kunst/Kultur/Bildband"}, {"id": "sanja-liste-389", "title": "Louvre - Gemälde", "authors": "Michael Laclotte", "publisher": "Hirmer Verlag, München", "year": "1970", "note": "Nr. 389 · Kunst/Kultur/Bildband"}, {"id": "sanja-liste-224", "title": "Griechische Inseln", "authors": "K. Schreiner, K. Bötig", "publisher": "DuMont Buchverlag, Köln", "year": "1996", "note": "Nr. 224 · Reise/Reiseführer"}, {"id": "sanja-liste-121", "title": "Das Imperium", "authors": "Sidney Sheldon", "publisher": "Blauvalet Verlag, München", "year": "1993", "note": "Nr. 121 · Roman · Nr./ISBN laut Liste: Buch Nr. 024059"}, {"id": "sanja-liste-371", "title": "Kalte Küche", "authors": "Ch. Schönherr, Ch. Teuber", "publisher": "Falken-Verlag, Niederhausen", "year": "1973", "note": "Nr. 371 · Kochen"}, {"id": "sanja-liste-278", "title": "Langenscheidt's Musterhefte - 100 Briefe französisch", "authors": "", "publisher": "Langenscheidt", "year": "1996", "note": "Nr. 278 · Sachbuch"}, {"id": "sanja-liste-349", "title": "Amerika", "authors": "Franz Kafka", "publisher": "Süddeutseh Zeitung / Bibliothek, München 2004 - Nr. 36", "year": "2004", "note": "Nr. 349 · Roman · Nr./ISBN laut Liste: 978-3-937793-35-6"}, {"id": "sanja-liste-238", "title": "Untem Rad", "authors": "Hermann Hesse", "publisher": "Süddeutsche Zeitung / Bibliothek, München 2004 - Nr. 46", "year": "2004", "note": "Nr. 238 · Roman · Nr./ISBN laut Liste: 978-3-937793-17-8"}, {"id": "sanja-liste-116", "title": "Der vierte K.", "authors": "Mario Puzzo", "publisher": "Droemersche Verlagsanstalt Th. Knaur Nachf., München", "year": "1991", "note": "Nr. 116 · Roman · Nr./ISBN laut Liste: 281/11326 6"}];
-(async()=>{const o=document.getElementById('o');for(const b of S){const r=await reverseIsbn(b);
-o.innerHTML+='<p><b>'+esc(b.title)+'</b> | '+esc(b.authors)+' | '+esc(b.publisher)+' | '+b.year+'<br>→ <b>'+r.level+'</b> '+(r.cand?esc(r.isbn+' | '+r.cand.title+' | '+r.cand.authors+' | '+r.cand.publisher+' | '+r.cand.year+' | '+JSON.stringify(r.s)):'')+'</p>'}document.title='fertig'})();
+(async()=>{const o=document.getElementById('o');let n={};for(const b of S){const r=await reverseIsbn(b);n[r.level]=(n[r.level]||0)+1;
+o.innerHTML+='<p><b>'+esc(b.title)+'</b> | '+esc(b.authors)+' | '+esc(b.publisher)+' | '+b.year+'<br>→ <b>'+r.level+'</b> '+(r.cand?esc(r.isbn+' | '+r.cand.title+' | '+r.cand.publisher+' | '+r.cand.year):'')+'</p>'}o.innerHTML='<h3>'+JSON.stringify(n)+'</h3>'+o.innerHTML;document.title='fertig'})();
 </script></body></html>
