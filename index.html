@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="2026-12-21b">
+<meta name="app-version" content="2026-12-21c">
 <title>Bücherregal</title>
 <style>
 :root{--paper:#f5f0e6;--card:#fffdf8;--ink:#2a241f;--muted:#7a6f63;--line:#e4dccd;--accent:#2f5d50;--accent2:#e3ece6;--danger:#a4442f;--warn:#8a5a10;--r:14px;
@@ -459,6 +459,8 @@ function renderSheet() {
     <button type="button" class="btn" data-act="save" style="flex:1">Speichern</button>
     <button type="button" class="btn ghost" data-act="close">Abbrechen</button>
   </div>
+  ${ex ? findMatches(b).map(d => `<div class="warn" style="margin-top:14px"><b>Gleiches Buch:</b> ${esc(d.title)} · ${esc(d.owner || '?')}${d.location ? ' · ' + esc(d.location) : ''}
+     <div class="row" style="margin-top:6px"><button type="button" class="btn sec sm" data-mergeto="${esc(d.id)}">Zu einem Eintrag zusammenführen</button></div></div>`).join('') : ''}
   ${ex ? '<div class="row" style="margin-top:10px"><button type="button" class="btn danger sm" data-act="delete">Buch löschen</button></div>' : ''}`;
 }
 dlg.addEventListener('click', async e => {
@@ -469,6 +471,15 @@ dlg.addEventListener('click', async e => {
   if (l) { collectSheet(); sheetBook.location = sheetBook.location === l.dataset.sloc ? '' : l.dataset.sloc; renderSheet(); return; }
   const rd = e.target.closest('[data-sread]');
   if (rd) { collectSheet(); sheetBook.readBy = toggleName(sheetBook.readBy, rd.dataset.sread); renderSheet(); return; }
+  const mt = e.target.closest('[data-mergeto]');
+  if (mt) {
+    collectSheet(); const t = books.find(x => x.id === mt.dataset.mergeto); if (!t) return;
+    const loc = sheetBook.location || t.location;
+    if (!confirm(`Zu einem Eintrag zusammenführen?\n\nEs bleibt: „${t.title}“, gehört ${t.owner || '?'}, Standort ${loc || '–'}.\nDiese Kopie wird gelöscht, fehlende Angaben (ISBN, Cover …) werden übernommen.`)) return;
+    const saved = await mergeInto(t, sheetBook); dlg.close(); toast('Zusammengeführt');
+    if (pending && pending.id === sheetBook.id) { pending = saved; pendingSaved = true; renderScanCard(); updatePause(); }
+    return;
+  }
   const a = e.target.closest('[data-act]'); if (!a) return;
   const act = a.dataset.act;
   if (act === 'close') dlg.close();
@@ -602,6 +613,26 @@ function updatePause() {
   else camMsg('');
 }
 
+/* ---------- Gleiche Bücher finden & zusammenführen ---------- */
+const mainTitle = t => String(t || '').toLowerCase().replace(/ß/g, 'ss').normalize('NFD').replace(/[\u0300-\u036f]/g, '').split(/\s[–-]\s|:|\(/)[0].replace(/[^\p{L}\p{N} ]/gu, '').replace(/\s+/g, ' ').trim();
+function findMatches(b) {
+  const mt = mainTitle(b.title), ln = lastName(b.authors).toLowerCase();
+  return books.filter(x => x.id !== b.id && (
+    (b.isbn && x.isbn === b.isbn) ||
+    (mt.length > 3 && mainTitle(x.title) === mt && (!ln || !x.authors || lastName(x.authors).toLowerCase() === ln))));
+}
+const genitive = n => /[sßxz]$/i.test(n) ? n + '’' : n + 's';
+// src geht in target auf: fehlende Angaben ergänzen, Standort von src übernehmen, src löschen
+async function mergeInto(target, src) {
+  const t = {...target};
+  for (const k of ['isbn','title','authors','publisher','year','pages','cover','photo','note','lentTo']) if (!t[k] && src[k]) t[k] = src[k];
+  if (src.location) t.location = src.location;
+  t.readBy = joinNames([...splitNames(t.readBy), ...splitNames(src.readBy)]);
+  const saved = await saveBook(t);
+  if (books.some(x => x.id === src.id)) await deleteBook(src.id);
+  return saved;
+}
+
 /* ---------- Scan-Ergebnis ---------- */
 let pending = null, pendingSaved = false;
 async function handleIsbn(isbn) {
@@ -611,7 +642,7 @@ async function handleIsbn(isbn) {
   if (!pending || pending.isbn !== isbn) return;
   delete pending._loading; pending._offline = !info && !navigator.onLine;
   if (info) Object.assign(pending, info);
-  const dup = books.some(x => x.isbn === isbn);
+  const dup = findMatches(pending).length > 0;
   if (settings.autoSave && pending.title && !dup) { pending = await saveBook(pending); pendingSaved = true; }
   renderScanCard(); updatePause();
 }
@@ -619,14 +650,16 @@ function renderScanCard() {
   const el = $('#scan-result'); const b = pending;
   if (!b) { el.innerHTML = ''; return; }
   if (b._loading) { el.innerHTML = `<div class="card result"><div style="width:80px;flex:none">${coverHtml({title: 'ISBN ' + b.isbn, owner: b.owner}, false)}</div><div><div class="muted small">ISBN ${esc(b.isbn)}</div><div style="margin-top:8px">Suche Buchdaten …</div></div></div>`; return; }
-  const dups = books.filter(x => x.isbn && x.isbn === b.isbn && x.id !== b.id);
+  const dups = pendingSaved ? [] : findMatches(b);
   el.innerHTML = `<div class="card result">
     <div style="width:80px;flex:none">${coverHtml(b, false)}</div>
     <div style="flex:1;min-width:0">
       <div class="rtitle">${esc(b.title || 'Kein Titel gefunden')}</div>
       <div class="bauthor" style="white-space:normal">${esc(b.authors)}</div>
       <div class="muted small">ISBN ${esc(b.isbn)}${b.year ? ' · ' + esc(b.year) : ''}</div>
-      ${dups.length ? `<div class="warn">Schon vorhanden bei: ${dups.map(d => esc(d.owner || '?')).join(', ')}</div>` : ''}
+      ${dups.map(d => `<div class="warn"><b>Schon vorhanden:</b> ${esc(d.title)} · ${esc(d.owner || '?')}${d.location ? ' · ' + esc(d.location) : ''}${d.note ? '<br><span class="small">' + esc(d.note) + '</span>' : ''}
+        <div class="row" style="margin-top:6px"><button type="button" class="btn sm" data-merge="${esc(d.id)}">${d.owner === b.owner ? 'Ist dieses Buch' : 'Ist ' + esc(genitive(d.owner || '?')) + ' Buch'}${b.location && b.location !== d.location ? ', steht jetzt: ' + esc(b.location) : ''}</button></div></div>`).join('')}
+      ${dups.length ? '<div class="muted small" style="margin-top:6px">Oder unten ein eigenes, zweites Exemplar hinzufügen.</div>' : ''}
       ${!b.title ? `<div class="warn">${b._offline ? 'Offline – ' : ''}Keine Daten gefunden. Tippe auf „Bearbeiten“ und mach ein Foto.<div class="small" style="opacity:.75;margin-top:4px">${esc(lastLookupLog)}</div></div>` : ''}
       <button type="button" class="metaline" data-sact="meta"><span class="dot" style="background:${ownerColor(b.owner)}"></span>${esc(b.owner || '–')} · ${esc(b.location || 'kein Standort')} · ${esc(readText(b.readBy))}<b>${b._meta ? 'fertig' : 'ändern'}</b></button>
       ${b._meta ? `<div class="plabel">Gehört</div><div class="chips wrap">${ownerChips(b.owner, 'data-powner')}</div>
@@ -635,7 +668,7 @@ function renderScanCard() {
       <div class="row" style="margin-top:6px">
       ${pendingSaved
         ? `<span class="saved">✓ Gespeichert</span><button type="button" data-sact="undo" class="btn ghost sm">Rückgängig</button><button type="button" data-sact="edit" class="btn ghost sm">Bearbeiten</button>`
-        : `<button type="button" data-sact="add" class="btn sm">${b.title ? 'Hinzufügen' : 'Bearbeiten'}</button>${b.title ? '<button type="button" data-sact="edit" class="btn ghost sm">Bearbeiten</button>' : ''}${!b.cover && !b.photo ? '<button type="button" data-sact="photo" class="btn sec sm">Foto</button>' : ''}<button type="button" data-sact="discard" class="btn ghost sm">Verwerfen</button>`}
+        : `<button type="button" data-sact="add" class="btn sm${dups.length ? ' sec' : ''}">${!b.title ? 'Bearbeiten' : dups.length ? 'Eigenes Exemplar hinzufügen' : 'Hinzufügen'}</button>${b.title ? '<button type="button" data-sact="edit" class="btn ghost sm">Bearbeiten</button>' : ''}${!b.cover && !b.photo ? '<button type="button" data-sact="photo" class="btn sec sm">Foto</button>' : ''}<button type="button" data-sact="discard" class="btn ghost sm">Verwerfen</button>`}
       </div>
     </div></div>`;
 }
@@ -649,6 +682,8 @@ $('#scan-result').addEventListener('click', async e => {
     if (rd) pending.readBy = toggleName(pending.readBy, rd.dataset.pread);
     if (pendingSaved) { const m = pending._meta; pending = await saveBook(pending); pending._meta = m; } renderScanCard(); return;
   }
+  const mg = e.target.closest('[data-merge]');
+  if (mg) { const t = books.find(x => x.id === mg.dataset.merge); if (t) { pending = await mergeInto(t, pending); pendingSaved = true; toast('Zusammengeführt'); renderScanCard(); updatePause(); } return; }
   const a = e.target.closest('[data-sact]'); if (!a) return;
   const act = a.dataset.sact;
   if (act === 'add') { if (!pending.title) { openSheet(pending, true); return; } pending = await saveBook(pending); pendingSaved = true; toast('Hinzugefügt'); }
