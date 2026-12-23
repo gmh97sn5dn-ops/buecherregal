@@ -6,7 +6,7 @@ import os, re, sys
 
 SHARDS = 4096
 WANT = {b'020', b'100', b'245', b'246', b'260', b'264', b'300', b'380', b'385', b'490', b'655', b'658', b'700'}
-BORING = {'książki', 'proza', 'publikacja bogato ilustrowana', 'broszura', 'dokumenty tekstowe'}
+BORING = {'książki', 'publikacja bogato ilustrowana', 'broszura', 'dokumenty tekstowe'}
 
 def norm_isbn(raw):
     m = re.match(r'[\s(]*([0-9][0-9Xx\- ]{8,16})', raw)
