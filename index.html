@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2026-12-23d">
+<meta name="app-version" content="2026-12-23e">
 <title>Bücherregal</title>
 <style>
 :root{color-scheme:light dark;--paper:#faf7f1;--card:#ffffff;--field:#ffffff;--ink:#1b1713;--muted:#574e45;--line:#c9bdaa;--accent:#1d5444;--on:#ffffff;--accent2:#d3e6dd;--danger:#96290f;--dangerbg:#fbe1d9;--warn:#5f3b00;--warnbg:#fdedc6;--warnline:#dcb964;--star:#b06a00;--hdr:rgba(250,247,241,.95);--r:14px;
@@ -596,6 +596,8 @@ function parseMarc(xml) {
   const main = [tidy(val(r.t, 'a')), tidy(val(r.t, 'b'))].filter(Boolean).join(' – ');
   let title = main, series = '';
   if (!own && parts.size === 1) { if (r.part) { title = r.part.replace(/\s+:\s+/g, ' – '); series = [main, r.num].filter(Boolean).join(', '); } else title = main + ' – ' + r.num; }
+  const inSeries = recs.filter(x => x.part);
+  if (own && inSeries.length === 1) { const m = tidy(val(inSeries[0].t, 'a')); if (nrm(m) !== nrm(val(r.t, 'a'))) series = [m, inSeries[0].num].filter(Boolean).join(', '); }
   const people = [...fields('100'), ...fields('700').filter(f => /aut|Verfasser/i.test(val(f, '4') + val(f, 'e')))].map(f => flipName(tidy(val(f, 'a')))).filter(Boolean);
   const pub = fields('264')[0] || fields('260')[0];
   const pages = (val(fields('300')[0], 'a').match(/(\d+)\s*S/) || [])[1] || '';
