@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="2026-12-21g">
+<meta name="app-version" content="2026-12-23a">
 <title>Bücherregal</title>
 <style>
 :root{--paper:#f5f0e6;--card:#fffdf8;--ink:#2a241f;--muted:#7a6f63;--line:#e4dccd;--accent:#2f5d50;--accent2:#e3ece6;--danger:#a4442f;--warn:#8a5a10;--r:14px;
@@ -84,6 +84,20 @@ h2:first-child{margin-top:8px}
 .rrow .info{flex:1;min-width:0;cursor:pointer}
 .rrow .acts{display:flex;flex-direction:column;gap:6px;flex:none}
 .where{font-size:12px;color:var(--muted);margin-top:3px}
+.hright{display:flex;align-items:center;gap:10px}
+.savepill{border:0;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;background:#fbf1d9;color:#7a4f0c;cursor:pointer;font-family:inherit;white-space:nowrap}
+.savepill.ok{background:#e3ece6;color:#24493F}
+body:not(.admin) .admin-only{display:none!important}
+.adminbar{background:#2a241f;color:#f5f0e6;border-radius:12px;padding:10px 12px;font-size:14px;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.adminbar .btn{background:#f5f0e6;color:#2a241f}
+.linkbtn{background:none;border:0;color:var(--muted);text-decoration:underline;font-size:14px;padding:8px 0;cursor:pointer;font-family:inherit}
+.chooser{position:fixed;inset:0;z-index:40;background:#F5F0E6;display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto}
+.chooser-card{max-width:440px;width:100%;display:flex;flex-direction:column;gap:12px;text-align:center}
+.chooser-card .btn{width:100%}
+.chooser-card h2{font-family:var(--serif);font-size:26px;margin:4px 0}
+.chooser-card label{text-align:left}
+.filebox{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;font-size:14px;line-height:1.5}
+.filebox .big{font-family:var(--serif);font-size:18px;font-weight:600}
 .lent{position:absolute;left:5px;top:5px;font-size:10px;background:#fff;color:var(--danger);padding:2px 6px;border-radius:999px;font-weight:700}
 .btn{border:0;border-radius:12px;padding:12px 16px;font-size:16px;font-weight:600;background:var(--accent);color:#fff;cursor:pointer;font-family:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .btn.sec{background:var(--accent2);color:var(--accent)}
@@ -132,7 +146,7 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 </style>
 </head>
 <body>
-<header><div class="hwrap"><h1>Bücherregal</h1><span class="sub" id="count"></span></div>
+<header><div class="hwrap"><h1>Bücherregal</h1><span class="hright"><button id="savepill" class="savepill" type="button" hidden></button><span class="sub" id="count"></span></span></div>
   <div id="libbar">
     <div class="toolbar">
       <input id="q" class="search" type="search" placeholder="Titel, Autor, ISBN …" autocomplete="off">
@@ -148,9 +162,9 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 </header>
 
 <main>
+  <div id="topbanners"></div>
   <!-- BIBLIOTHEK -->
   <section id="view-lib">
-    <div id="backup-banner"></div>
     <div class="muted small" id="resultcount" style="margin:0 0 10px"></div>
     <div id="grid" class="grid"></div>
   </section>
@@ -192,10 +206,23 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 
   <!-- EINSTELLUNGEN -->
   <section id="view-settings" hidden>
+    <h2>Familien-Bibliothek</h2>
+    <p class="muted">Alle teilen sich eine Datei in iCloud. <b>Öffnen</b> holt die Änderungen der anderen dazu, <b>Sichern</b> schreibt deine hinein – nichts wird überschrieben, jede Änderung steht im Protokoll.</p>
+    <div id="file-panel"></div>
+
+    <h2>Ich bin</h2>
+    <p class="muted">Deine Änderungen werden unter diesem Namen festgehalten. ✓ gelesen, Leseliste und Lieblinge beziehen sich darauf.</p>
+    <select id="me" class="t"></select>
+
+    <h2>Stand sichern (Backup)</h2>
+    <p class="muted">Ein eingefrorener Stand mit Datum, unabhängig von der Familiendatei: eine JSON mit allem (inkl. Fotos) und eine CSV, die jedes Programm öffnet. Am besten in „Dateien“ in einem eigenen Backup-Ordner ablegen.</p>
+    <div class="row"><button class="btn sec" id="backup-btn" type="button">Stand exportieren</button></div>
+    <label class="switch"><input type="checkbox" id="backup-remind"> Mich alle 10 Wochen daran erinnern</label>
+    <p class="muted small" id="backup-info"></p>
+
+    <div class="admin-only">
     <h2>Personen</h2>
     <p class="muted">Wem gehören die Bücher? Namen und Farben lassen sich ändern. Beim Umbenennen werden die Bücher mitgenommen.</p>
-    <label class="f" for="me">Ich bin (für das ✓ „von mir gelesen“ in der Bibliothek)</label>
-    <select id="me" class="t" style="margin-bottom:12px"></select>
     <div id="owners-edit"></div>
     <button class="btn ghost sm" id="owner-add" type="button">+ Person hinzufügen</button>
 
@@ -204,15 +231,8 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
     <div id="locs-edit"></div>
     <button class="btn ghost sm" id="loc-add" type="button">+ Standort hinzufügen</button>
 
-    <h2>Sichern &amp; teilen</h2>
-    <p class="muted">Die Bücher liegen nur auf diesem Gerät, in diesem Browser. Exportiere regelmäßig – die CSV öffnet sich auch in Excel.</p>
-    <div class="row">
-      <button class="btn" id="exp-csv" type="button">Liste exportieren (CSV)</button>
-      <button class="btn sec" id="exp-json" type="button">Sicherung inkl. Fotos</button>
-    </div>
-
     <h2>Importieren &amp; zusammenführen</h2>
-    <p class="muted">CSV von einem anderen Gerät, aus Excel oder eine Sicherungsdatei. Gleiche Bücher derselben Person werden übersprungen. Spalten wie „Titel“, „Autor“, „ISBN“, „Besitzer“ werden automatisch erkannt.</p>
+    <p class="muted">CSV aus Excel, eine Liste von jemand anderem oder ein Backup-Stand. Gleiche Bücher derselben Person werden übersprungen. Spalten wie „Titel“, „Autor“, „ISBN“, „Besitzer“ werden automatisch erkannt.</p>
     <label class="f" for="imp-owner">Besitzer, wenn in der Datei keiner steht</label>
     <select id="imp-owner" class="t"></select>
     <div class="row" style="margin-top:10px">
@@ -232,12 +252,16 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
     <p class="muted">Findet Einträge mit gleicher ISBN oder gleichem Titel und Autor – über alle Personen. Echte Doppelte zusammenführen, absichtliche (z. B. jeder hat sein eigenes Exemplar) als „kein Duplikat“ markieren – dann tauchen sie hier nicht mehr auf.</p>
     <div id="dup-panel"></div>
 
-    <h2>Als App installieren</h2>
-    <p class="muted"><b>iPhone:</b> in Safari auf Teilen → „Zum Home-Bildschirm“.<br><b>Android:</b> in Chrome Menü ⋮ → „Zum Startbildschirm hinzufügen“.<br>Die Daten gehören zu dieser Adresse und diesem Browser – also immer über dasselbe Icon öffnen.</p>
+    <h2>Lokale Daten löschen</h2>
+    <p class="muted">Löscht die Arbeitskopie auf diesem Gerät. Die Familiendatei in iCloud bleibt unberührt – nach dem nächsten Öffnen ist alles wieder da.</p>
+    <button class="btn danger" id="wipe" type="button">Lokale Daten löschen</button>
+    </div>
 
-    <h2>Alles löschen</h2>
-    <button class="btn danger" id="wipe" type="button">Alle Bücher auf diesem Gerät löschen</button>
-    <p class="muted small" style="margin-top:24px">Buchdaten: Deutsche Nationalbibliothek, K10plus, Google Books, Open Library. Barcode-Erkennung: ZXing.</p>
+    <h2>Als App installieren</h2>
+    <p class="muted"><b>iPhone:</b> in Safari auf Teilen → „Zum Home-Bildschirm“.<br><b>Android:</b> in Chrome Menü ⋮ → „Zum Startbildschirm hinzufügen“.<br>Pro Gerät immer über dasselbe Icon öffnen – dort liegt die Arbeitskopie.</p>
+
+    <div style="margin-top:28px"><button class="linkbtn" id="admin-toggle" type="button">Admin-Modus</button></div>
+    <p class="muted small" style="margin-top:12px">Buchdaten: Deutsche Nationalbibliothek, K10plus, Google Books, Open Library. Barcode-Erkennung: ZXing.</p>
   </section>
 </main>
 
@@ -250,6 +274,19 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 
 <dialog id="sheet"><div class="sheet-inner"><div class="grab"></div><div id="sheet-body"></div></div></dialog>
 <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+<input type="file" id="lib-file" hidden>
+<div id="chooser" class="chooser" hidden>
+  <div class="chooser-card">
+    <svg viewBox="0 0 24 24" width="56" height="56" style="margin:0 auto;color:#2f5d50" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM15.5 5l3.4-.9 3.6 14.6-3.4.9z"/></svg>
+    <h2>Wähle deine Bibliothek aus</h2>
+    <p class="muted" id="chooser-text"></p>
+    <label class="f" for="ch-me">Ich bin</label>
+    <select id="ch-me" class="t"></select>
+    <button class="btn" id="ch-open" type="button">Bibliothek öffnen …</button>
+    <button class="btn sec" id="ch-new" type="button">Neue Familiendatei anlegen</button>
+    <button class="btn ghost" id="ch-later" type="button">Später</button>
+  </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -278,12 +315,12 @@ const DEFAULT_OWNERS = [
 const EXTRA_COLORS = ['#3e7c6b','#b5572f','#557a2c','#8f3f6b','#4b5fa8','#9a7b2f','#5e6b73'];
 const LS_KEY = 'buecherregal.settings.v1';
 const DEFAULT_LOCATIONS = ['Büro', 'Wohnzimmer', 'Schlafzimmer', 'Kinderzimmer', 'Dachboden', 'Kärnten EG', 'Kärnten OG'];
-let settings = {owners: DEFAULT_OWNERS, currentOwner: 'Marcel', locations: DEFAULT_LOCATIONS, currentLocation: '', me: 'Marcel', currentReadBy: [], autoSave: true, lastExport: 0, lastChange: 0};
+let settings = {owners: DEFAULT_OWNERS, currentOwner: 'Marcel', locations: DEFAULT_LOCATIONS, currentLocation: '', me: 'Marcel', currentReadBy: [], autoSave: true, lastBackup: 0};
 function loadSettings() { try { const s = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); if (s) settings = {...settings, ...s}; } catch (e) {} }
 function saveSettings() { try { localStorage.setItem(LS_KEY, JSON.stringify(settings)); } catch (e) {} }
 const ownerColor = n => (settings.owners.find(o => o.name === n) || {}).color || '#8c8378';
 function ensureLocation(name) {
-  if (!name || settings.locations.includes(name)) return; settings.locations.push(name); saveSettings();
+  if (!name || settings.locations.includes(name)) return; settings.locations.push(name); saveSettings(); recordCfg('locations', settings.locations);
 }
 const splitNames = v => String(v || '').split(/\s*[,;]\s*/).map(x => x.trim()).filter(Boolean);
 const joinNames = a => [...new Set(a)].join(', ');
@@ -293,7 +330,7 @@ const mine = (b, f) => splitNames(b[f]).includes(settings.me);
 function toggleName(list, n) { const a = splitNames(list); return joinNames(a.includes(n) ? a.filter(x => x !== n) : [...a, n]); }
 function ensureOwner(name) {
   if (!name || settings.owners.some(o => o.name === name)) return;
-  settings.owners.push({name, color: EXTRA_COLORS[settings.owners.length % EXTRA_COLORS.length]}); saveSettings();
+  settings.owners.push({name, color: EXTRA_COLORS[settings.owners.length % EXTRA_COLORS.length]}); saveSettings(); recordCfg('owners', settings.owners);
 }
 
 /* ---------- Datenbank (IndexedDB) ---------- */
@@ -301,34 +338,102 @@ const FIELDS = ['id','isbn','title','authors','publisher','year','pages','owner'
 const DB = {
   db: null,
   open() { return new Promise((res, rej) => {
-    const r = indexedDB.open('buecherregal', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('books', {keyPath: 'id'});
+    const r = indexedDB.open('buecherregal', 2);
+    r.onupgradeneeded = () => { const d = r.result;
+      if (!d.objectStoreNames.contains('books')) d.createObjectStore('books', {keyPath: 'id'});
+      if (!d.objectStoreNames.contains('log')) d.createObjectStore('log', {keyPath: 'id'});
+      if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta'); };
     r.onsuccess = () => { this.db = r.result; res(); }; r.onerror = () => rej(r.error);
   }); },
-  req(mode, fn) { return new Promise((res, rej) => {
-    const tx = this.db.transaction('books', mode); const st = tx.objectStore('books'); let out;
-    const q = fn(st); if (q) q.onsuccess = () => { out = q.result; };
-    tx.oncomplete = () => res(out); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
+  run(stores, fn) { return new Promise((res, rej) => {
+    const tx = this.db.transaction(stores, 'readwrite');
+    fn(...stores.map(n => tx.objectStore(n)));
+    tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error);
   }); },
-  all() { return this.req('readonly', st => st.getAll()); },
-  put(b) { return this.req('readwrite', st => { st.put(b); }); },
-  putMany(arr) { return this.req('readwrite', st => { arr.forEach(b => st.put(b)); }); },
-  del(id) { return this.req('readwrite', st => { st.delete(id); }); },
-  clear() { return this.req('readwrite', st => { st.clear(); }); }
+  read(store, key) { return new Promise((res, rej) => {
+    const st = this.db.transaction(store).objectStore(store); const q = key === undefined ? st.getAll() : st.get(key);
+    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
+  }); },
+  all(store = 'books') { return this.read(store); },
+  getMeta(k) { return this.read('meta', k); },
+  setMeta(k, v) { return this.run(['meta'], st => { st.put(v, k); }); }
 };
 let books = [];
 const blankBook = () => ({id: uid(), isbn:'', title:'', authors:'', publisher:'', year:'', pages:'', owner: settings.currentOwner, location: settings.currentLocation || '', readBy: joinNames(settings.currentReadBy || []), lentTo:'', note:'', cover:'', photo:'', added: new Date().toISOString(), updated:''});
 function cleanBook(b) { const o = {}; FIELDS.forEach(k => { o[k] = b[k] == null ? '' : (k === 'photo' || k === 'cover' ? String(b[k]) : String(b[k]).trim()); }); return o; }
-async function saveBook(b) {
-  const c = cleanBook(b); c.updated = new Date().toISOString(); if (!c.added) c.added = c.updated;
-  await DB.put(c);
-  const i = books.findIndex(x => x.id === c.id); if (i >= 0) books[i] = c; else books.unshift(c);
-  ensureOwner(c.owner); ensureLocation(c.location); settings.lastChange = Date.now(); saveSettings(); renderLib(); renderRecent(); if (currentTab === 'reading') renderReading();
-  return c;
+
+/* ---------- Änderungsprotokoll ----------
+   Jede Änderung wird ein Eintrag: wer, auf welchem Gerät, wann, welches Buch, welche Felder.
+   Stand = Ausgangsstand (base) + alle Einträge der Reihe nach. */
+const DEVICE_ID = (() => { try { let d = localStorage.getItem('buecherregal.device'); if (!d) { d = 'd-' + uid(); localStorage.setItem('buecherregal.device', d); } return d; } catch (e) { return 'd-unbekannt'; } })();
+let pendingCount = 0, adminMode = false, fileMeta = null, lastTs = '';
+function nextTs() { let t = new Date().toISOString(); if (t <= lastTs) t = new Date(Date.parse(lastTs) + 1).toISOString(); lastTs = t; return t; }
+function makeEntry(op, e, eid, f) {
+  const x = {id: 'c-' + uid() + Math.random().toString(36).slice(2, 6), ts: nextTs(), dev: DEVICE_ID, user: settings.me || '', op, e, eid, pending: 1};
+  if (f) x.f = f; if (adminMode) x.admin = true; return x;
 }
+function bookDiff(prev, c) {
+  const f = {};
+  for (const k of FIELDS) { if (k === 'id' || k === 'updated') continue; if (prev ? (prev[k] || '') !== (c[k] || '') : c[k] !== '') f[k] = c[k]; }
+  return f;
+}
+async function commitBooks(list) {
+  const entries = [], out = [], changed = [];
+  for (const b of list) {
+    const c = cleanBook(b); const prev = books.find(x => x.id === c.id) || changed.find(x => x.id === c.id);
+    if (!c.added) c.added = (prev && prev.added) || new Date().toISOString();
+    const f = bookDiff(prev, c);
+    if (!Object.keys(f).length) { out.push(prev || c); continue; }
+    const en = makeEntry('put', 'book', c.id, f); c.updated = en.ts; entries.push(en); out.push(c); changed.push(c);
+  }
+  if (entries.length) {
+    await DB.run(['books', 'log'], (bs, ls) => { changed.forEach(c => bs.put(c)); entries.forEach(e => ls.put(e)); });
+    pendingCount += entries.length;
+    for (const c of changed) { const i = books.findIndex(x => x.id === c.id); if (i >= 0) books[i] = c; else books.unshift(c); }
+    for (const c of changed) { ensureOwner(c.owner); ensureLocation(c.location); }
+  }
+  return out;
+}
+function afterChange() { renderLib(); renderRecent(); if (typeof currentTab !== 'undefined' && currentTab === 'reading') renderReading(); renderStatus(); }
+async function saveBook(b) { const [c] = await commitBooks([b]); afterChange(); return c; }
+async function saveMany(list) { const r = await commitBooks(list); afterChange(); return r; }
 async function deleteBook(id) {
-  await DB.del(id); books = books.filter(b => b.id !== id);
-  settings.lastChange = Date.now(); saveSettings(); renderLib(); renderRecent();
+  if (!books.some(b => b.id === id)) return;
+  const en = makeEntry('del', 'book', id);
+  await DB.run(['books', 'log'], (bs, ls) => { bs.delete(id); ls.put(en); });
+  pendingCount++; books = books.filter(b => b.id !== id); afterChange();
+}
+async function recordCfg(key, value) {
+  if (!DB.db) return;
+  const en = makeEntry('put', 'cfg', key, {value: JSON.parse(JSON.stringify(value))});
+  try { await DB.run(['log'], ls => { ls.put(en); }); pendingCount++; renderStatus(); } catch (e) {}
+}
+// zwei Ausgangsstände vereinen: pro Buch gewinnt der neuere
+function mergeBases(a, b) {
+  if (!a) return b; if (!b) return a;
+  const m = new Map();
+  for (const x of [...(a.books || []), ...(b.books || [])]) { const cur = m.get(x.id); if (!cur || (x.updated || '') > (cur.updated || '')) m.set(x.id, x); }
+  const c = (b.cfgAt || '') >= (a.cfgAt || '') ? b : a;
+  return {id: b.id, at: (a.at || '') > (b.at || '') ? a.at : b.at, books: [...m.values()], cfg: c.cfg || {}, cfgAt: c.cfgAt || ''};
+}
+// Ausgangsstand + Protokoll → aktueller Stand
+function materialize(base, log) {
+  const m = new Map((base.books || []).map(x => [x.id, x]));
+  const cfg = {...(base.cfg || {})}, cfgTs = {};
+  const sorted = [...log].sort((x, y) => x.ts < y.ts ? -1 : x.ts > y.ts ? 1 : (x.id < y.id ? -1 : 1));
+  for (const e of sorted) {
+    if (e.e === 'cfg') { if (e.ts > (cfgTs[e.eid] || base.cfgAt || '')) { cfg[e.eid] = e.f && e.f.value; cfgTs[e.eid] = e.ts; } continue; }
+    if (e.e !== 'book') continue;
+    const cur = m.get(e.eid);
+    if (cur && (cur.updated || '') >= e.ts) continue;           // der Stand ist schon neuer
+    if (e.op === 'del') { m.set(e.eid, {id: e.eid, deleted: e.ts, updated: e.ts}); continue; }
+    if (!cur || cur.deleted) {                                 // neu angelegt (oder nach Löschen neu)
+      if (!e.f || !(e.f.title || e.f.isbn || e.f.photo)) continue;
+      m.set(e.eid, {...cleanBook({}), ...e.f, id: e.eid, updated: e.ts}); continue;
+    }
+    m.set(e.eid, {...cur, ...e.f, updated: e.ts});
+  }
+  return {books: [...m.values()].filter(x => !x.deleted).map(x => cleanBook(x)), cfg};
 }
 
 /* ---------- ISBN ---------- */
@@ -461,13 +566,7 @@ function renderLib() {
   if (!books.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="big">Noch keine Bücher</div>Tippe unten auf „Scannen“ und halte die Kamera auf den ISBN-Barcode.</div>'; }
   else if (!list.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1">' + (state.list && !state.q ? (state.list === 'want' ? 'Deine Leseliste ist leer.<br>Öffne ein Buch und tippe auf „🔖 Will ich lesen“.' : 'Noch keine Lieblingsbücher.<br>Öffne ein Buch und tippe auf „♡ Lieblingsbuch“.') : 'Nichts gefunden.') + '</div>'; }
   else g.innerHTML = list.map(b => `<div class="book" data-id="${esc(b.id)}">${coverHtml(b)}<div class="btitle">${esc(b.title || 'Ohne Titel')}</div><div class="bauthor">${esc(b.authors)}</div></div>`).join('');
-  renderBanner();
-}
-function renderBanner() {
-  const el = $('#backup-banner'); const days = (Date.now() - settings.lastExport) / 864e5;
-  if (books.length >= 10 && settings.lastChange > settings.lastExport && days > 14) {
-    el.innerHTML = `<div class="banner"><span>${settings.lastExport ? 'Letzte Sicherung vor ' + Math.floor(days) + ' Tagen.' : 'Noch keine Sicherung exportiert.'}</span><button class="btn sm" id="banner-exp" type="button">Sichern</button></div>`;
-  } else el.innerHTML = '';
+  renderStatus();
 }
 function renderRecent() {
   const list = [...books].sort((a, b) => String(b.added).localeCompare(String(a.added))).slice(0, 6);
@@ -523,7 +622,7 @@ function renderSheet() {
   </div>
   ${ex ? findMatches(b).map(d => `<div class="warn" style="margin-top:14px"><b>Gleiches Buch:</b> ${esc(d.title)} · ${esc(d.owner || '?')}${d.location ? ' · ' + esc(d.location) : ''}
      <div class="row" style="margin-top:6px"><button type="button" class="btn sec sm" data-mergeto="${esc(d.id)}">Zu einem Eintrag zusammenführen</button></div></div>`).join('') : ''}
-  ${ex ? '<div class="row" style="margin-top:10px"><button type="button" class="btn danger sm" data-act="delete">Buch löschen</button></div>' : ''}`;
+  ${ex ? '<div class="row" style="margin-top:10px"><button type="button" class="btn danger sm admin-only" data-act="delete">Buch löschen</button></div>' : ''}`;
 }
 dlg.addEventListener('click', async e => {
   if (e.target === dlg) { dlg.close(); return; }
@@ -579,7 +678,7 @@ function pickPhoto() {
     const inp = $('#photo-input'); inp.value = '';
     const wasRunning = Scanner.running; if (wasRunning) Scanner.stop();
     const done = v => { inp.onchange = inp.oncancel = null; if (wasRunning && currentTab === 'scan') Scanner.start(); res(v); };
-    inp.onchange = async () => { const f = inp.files[0]; done(f ? await resizeImage(f, 700).catch(() => null) : null); };
+    inp.onchange = async () => { const f = inp.files[0]; done(f ? await resizeImage(f, 400).catch(() => null) : null); };
     inp.oncancel = () => done(null);
     inp.click();
   });
@@ -590,7 +689,7 @@ async function resizeImage(file, max) {
     const img = await new Promise((ok, err) => { const i = new Image(); i.onload = () => ok(i); i.onerror = err; i.src = url; });
     const s = Math.min(1, max / Math.max(img.width, img.height));
     const c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.78);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.75);
   } finally { URL.revokeObjectURL(url); }
 }
 
@@ -908,24 +1007,23 @@ async function importBooks(incoming, defaultOwner) {
     b.isbn = normIsbn(b.isbn) || cleanIsbn(b.isbn); b.owner = b.owner || defaultOwner || ''; b.readBy = normReadBy(r.readBy != null ? r.readBy : r.read); b.wantBy = normReadBy(r.wantBy); b.readingBy = normReadBy(r.readingBy); b.loveBy = normReadBy(r.loveBy);
     if (!b.added) b.added = new Date().toISOString();
     if (r.id && ids.has(b.id)) {  // schon vorhanden: mit Angaben aus der Datei aktualisieren, Cover/Fotos behalten
-      const ex = books.find(x => x.id === b.id); let ch = false;
-      for (const k of FIELDS) { if (['id','added','updated'].includes(k) || !b[k] || ex[k] === b[k]) continue; ex[k] = b[k]; ch = true; }
-      if (ch) { upd.push(ex); ensureOwner(ex.owner); ensureLocation(ex.location); } else skip++;
+      const ex = books.find(x => x.id === b.id), c = {...ex}; let ch = false;
+      for (const k of FIELDS) { if (['id','added','updated'].includes(k) || !b[k] || ex[k] === b[k]) continue; c[k] = b[k]; ch = true; }
+      if (ch) upd.push(c); else skip++;
       continue;
     }
     if ((!b.title && !b.isbn) || ids.has(b.id) || (!r.id && keys.has(dupKey(b)))) { skip++; continue; }
-    ids.add(b.id); keys.add(dupKey(b)); add.push(b); ensureOwner(b.owner); ensureLocation(b.location);
+    ids.add(b.id); keys.add(dupKey(b)); add.push(b);
   }
-  if (add.length || upd.length) await DB.putMany([...add, ...upd]);
-  books = [...add, ...books]; settings.lastChange = Date.now(); saveSettings();
-  renderLib(); renderRecent(); renderSettings();
+  if (add.length || upd.length) await saveMany([...add, ...upd]);
+  renderSettings();
   return {added: add.length, updated: upd.length, skipped: skip};
 }
 async function shareOrDownload(name, text, type) {
   const blob = new Blob([text], {type});
   try {
     const file = new File([blob], name, {type});
-    if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) && navigator.canShare && navigator.canShare({files: [file]})) {
+    if (isMobile() && navigator.canShare && navigator.canShare({files: [file]})) {
       await navigator.share({files: [file], title: name}); return true;
     }
   } catch (e) { if (e && e.name === 'AbortError') return false; }
@@ -933,16 +1031,24 @@ async function shareOrDownload(name, text, type) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); return true;
 }
 const today = () => new Date().toISOString().slice(0, 10);
-async function exportCsv() {
-  if (!books.length) return toast('Noch keine Bücher');
-  const ok = await shareOrDownload('buecher-' + today() + '.csv', toCsv(books), 'text/csv');
-  if (ok) { settings.lastExport = Date.now(); saveSettings(); renderBanner(); }
+const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function downloadFile(file) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
 }
-async function exportJson() {
+async function shareFiles(files, title) {
+  try {
+    if (isMobile() && navigator.canShare && navigator.canShare({files})) { await navigator.share({files, title}); return true; }
+  } catch (e) { if (e && e.name === 'AbortError') return false; }
+  files.forEach((f, i) => setTimeout(() => downloadFile(f), i * 400)); return true;
+}
+async function exportBackup() {
   if (!books.length) return toast('Noch keine Bücher');
-  const data = JSON.stringify({app: 'buecherregal', version: 1, exported: new Date().toISOString(), owners: settings.owners, books});
-  const ok = await shareOrDownload('buecher-sicherung-' + today() + '.json', data, 'application/json');
-  if (ok) { settings.lastExport = Date.now(); saveSettings(); renderBanner(); }
+  const d = today();
+  const json = JSON.stringify({app: 'buecherregal', version: 2, kind: 'snapshot', exported: new Date().toISOString(), exportedBy: settings.me || '', owners: settings.owners, locations: settings.locations, books});
+  const files = [new File([json], 'bibliothek-stand-' + d + '.json', {type: 'application/json'}), new File([toCsv(books)], 'bibliothek-stand-' + d + '.csv', {type: 'text/csv'})];
+  if (!(await shareFiles(files, 'Bibliothek-Stand ' + d))) return toast('Abgebrochen – kein Backup gespeichert.');
+  settings.lastBackup = Date.now(); saveSettings(); renderStatus(); renderBackupInfo(); toast('Backup-Stand exportiert');
 }
 async function readFileText(file) {
   const buf = await file.arrayBuffer(); let text = new TextDecoder('utf-8').decode(buf);
@@ -953,13 +1059,15 @@ async function enrichMissing() {
   const todo = books.filter(b => b.isbn && (!b.title || (!b.cover && !b.photo)));
   const st = $('#enrich-status'); const btn = $('#enrich');
   if (!todo.length) { st.textContent = 'Alles vollständig.'; return; }
-  btn.disabled = true; let fixed = 0;
+  btn.disabled = true; let fixed = 0, batch = [];
   for (let i = 0; i < todo.length; i++) {
     st.textContent = `${i + 1} / ${todo.length} …`;
-    const b = todo[i]; let info = null; try { info = await lookup(b.isbn); } catch (e) {}
-    if (info) { let ch = false; for (const k of ['title','authors','publisher','year','pages','cover']) if (!b[k] && info[k]) { b[k] = info[k]; ch = true; } if (ch) { await DB.put(b); fixed++; } }
+    const b = {...todo[i]}; let info = null; try { info = await lookup(b.isbn); } catch (e) {}
+    if (info) { let ch = false; for (const k of ['title','authors','publisher','year','pages','cover']) if (!b[k] && info[k]) { b[k] = info[k]; ch = true; } if (ch) { batch.push(b); fixed++; } }
+    if (batch.length >= 10) { await saveMany(batch); batch = []; }
     await sleep(250);
   }
+  if (batch.length) await saveMany(batch);
   btn.disabled = false; st.textContent = `Fertig: ${fixed} ergänzt.`; renderLib(); renderRecent();
 }
 
@@ -1126,6 +1234,8 @@ function renderSettings() {
     <input type="color" value="${esc(o.color)}" data-oc="${i}" aria-label="Farbe">
     <input class="t" value="${esc(o.name)}" data-on="${i}" aria-label="Name">
     <button class="iconbtn" type="button" data-od="${i}" aria-label="Entfernen">×</button></div>`).join('');
+  renderFilePanel(); renderBackupInfo();
+  $('#admin-toggle').textContent = adminMode ? 'Admin-Modus beenden' : 'Admin-Modus';
   if (!isbnRun) renderIsbnPanel();
   renderDups();
   $('#me').innerHTML = ownerNames().map(n => `<option ${n === settings.me ? 'selected' : ''}>${esc(n)}</option>`).join('');
@@ -1168,7 +1278,6 @@ function bind() {
     const b = books.find(x => x.id === r.dataset.rid); if (b) openSheet(b, false);
   });
   $('#recent').addEventListener('click', openFromList);
-  $('#backup-banner').addEventListener('click', e => { if (e.target.id === 'banner-exp') exportCsv(); });
   $('#presets').addEventListener('click', e => {
     const c = e.target.closest('[data-cowner]'), l = e.target.closest('[data-cloc]'), r = e.target.closest('[data-cread]');
     if (c) settings.currentOwner = c.dataset.cowner;
@@ -1197,48 +1306,69 @@ function bind() {
       if (settings.currentOwner === oldN) settings.currentOwner = newN;
       if (settings.me === oldN) settings.me = newN;
       settings.currentReadBy = (settings.currentReadBy || []).map(x => x === oldN ? newN : x);
-      books.forEach(b => { for (const f of ['readBy', 'readingBy', 'wantBy', 'loveBy']) { const a = splitNames(b[f]); if (a.includes(oldN)) { b[f] = joinNames(a.map(x => x === oldN ? newN : x)); if (b.owner !== oldN) b._rn = 1; } } });
-      const changed = books.filter(b => b.owner === oldN || b._rn); changed.forEach(b => { if (b.owner === oldN) b.owner = newN; delete b._rn; });
-      if (changed.length) await DB.putMany(changed);
+      const changed = [];
+      for (const b of books) {
+        const c = {...b}; let ch = false;
+        if (c.owner === oldN) { c.owner = newN; ch = true; }
+        for (const f of ['readBy', 'readingBy', 'wantBy', 'loveBy']) { const a = splitNames(c[f]); if (a.includes(oldN)) { c[f] = joinNames(a.map(x => x === oldN ? newN : x)); ch = true; } }
+        if (ch) changed.push(c);
+      }
+      if (changed.length) await saveMany(changed);
     }
-    saveSettings(); renderLib(); renderSettings();
+    saveSettings(); recordCfg('owners', settings.owners); renderLib(); renderSettings();
   });
   oe.addEventListener('click', e => {
     const d = e.target.dataset.od; if (d == null) return;
     const o = settings.owners[d]; const n = books.filter(b => b.owner === o.name).length;
     if (!confirm(n ? `${o.name} entfernen? ${n} Bücher behalten den Namen, erscheinen aber grau.` : `${o.name} entfernen?`)) return;
     settings.owners.splice(d, 1); if (settings.currentOwner === o.name) settings.currentOwner = (settings.owners[0] || {}).name || '';
-    saveSettings(); renderLib(); renderSettings();
+    saveSettings(); recordCfg('owners', settings.owners); renderLib(); renderSettings();
   });
   $('#owner-add').addEventListener('click', () => {
     let name = prompt('Name der Person:'); name = (name || '').trim(); if (!name) return;
     if (settings.owners.some(o => o.name === name)) return toast('Gibt es schon');
     ensureOwner(name); renderSettings(); renderLib();
   });
-  $('#me').addEventListener('change', e => { settings.me = e.target.value; saveSettings(); renderLib(); });
+  $('#me').addEventListener('change', e => { settings.me = e.target.value; saveSettings(); renderLib(); renderBackupInfo(); });
   const le = $('#locs-edit');
   le.addEventListener('change', async e => {
     const i = e.target.dataset.ln; if (i == null) return;
     const oldN = settings.locations[i], newN = e.target.value.trim();
     if (!newN || settings.locations.some((x, j) => x === newN && j != i)) { e.target.value = oldN; toast('Name leer oder schon vergeben'); return; }
     settings.locations[i] = newN; if (settings.currentLocation === oldN) settings.currentLocation = newN;
-    const changed = books.filter(b => b.location === oldN); changed.forEach(b => b.location = newN);
-    if (changed.length) await DB.putMany(changed);
-    saveSettings(); renderLib(); renderSettings();
+    const changed = books.filter(b => b.location === oldN).map(b => ({...b, location: newN}));
+    if (changed.length) await saveMany(changed);
+    saveSettings(); recordCfg('locations', settings.locations); renderLib(); renderSettings();
   });
   le.addEventListener('click', e => {
     const i = e.target.dataset.ld; if (i == null) return;
     const n = settings.locations[i]; if (!confirm(`Standort „${n}“ aus der Auswahl entfernen? Bücher behalten ihn.`)) return;
     settings.locations.splice(i, 1); if (settings.currentLocation === n) settings.currentLocation = '';
-    saveSettings(); renderSettings();
+    saveSettings(); recordCfg('locations', settings.locations); renderSettings();
   });
   $('#loc-add').addEventListener('click', () => {
     const n = (prompt('Neuer Standort:') || '').trim(); if (!n) return;
     if (settings.locations.includes(n)) return toast('Gibt es schon');
     ensureLocation(n); renderSettings();
   });
-  $('#exp-csv').addEventListener('click', exportCsv);
-  $('#exp-json').addEventListener('click', exportJson);
+  $('#backup-btn').addEventListener('click', exportBackup);
+  $('#backup-remind').addEventListener('change', e => { settings.backupRemind = e.target.checked; saveSettings(); renderStatus(); });
+  $('#file-panel').addEventListener('click', e => { const t = e.target.closest('[data-file]'); if (!t) return; if (t.dataset.file === 'save') saveLibrary(); else pickLibraryFile(); });
+  $('#savepill').addEventListener('click', () => { if (!fileMeta) showChooser(); else saveLibrary(); });
+  $('#topbanners').addEventListener('click', e => {
+    const t = e.target.closest('[data-tb]'); if (!t) return;
+    if (t.dataset.tb === 'save') saveLibrary(); else if (t.dataset.tb === 'backup') exportBackup(); else if (t.dataset.tb === 'admin-off') setAdmin(false); else if (t.dataset.tb === 'open') showChooser();
+  });
+  $('#admin-toggle').addEventListener('click', () => {
+    if (adminMode) return setAdmin(false);
+    if (confirm('Bist du sicher, dass du in den Admin-Modus möchtest?\n\nDort kannst du Personen und Standorte ändern, Listen importieren, Doppelte zusammenführen und Bücher endgültig löschen. Der Modus endet, wenn du die App schließt.')) setAdmin(true);
+  });
+  $('#ch-me').addEventListener('change', e => { settings.me = e.target.value; saveSettings(); renderLib(); });
+  $('#ch-open').addEventListener('click', pickLibraryFile);
+  $('#ch-new').addEventListener('click', async () => { if (await saveLibrary(true)) hideChooser(); });
+  $('#ch-later').addEventListener('click', hideChooser);
+  $('#lib-file').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; if (await openLibraryFile(f)) hideChooser(); });
+  window.addEventListener('beforeunload', e => { if (pendingCount > 0) { e.preventDefault(); e.returnValue = ''; } });
   $('#imp-btn').addEventListener('click', () => { $('#imp-file').value = ''; $('#imp-file').click(); });
   $('#imp-file').addEventListener('change', async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -1246,8 +1376,9 @@ function bind() {
       const text = await readFileText(f); let rows;
       if (/\.json$/i.test(f.name) || /^\s*[\[{]/.test(text)) {
         const j = JSON.parse(text); rows = Array.isArray(j) ? j : (j.books || []);
+        if (j.base) { toast('Das ist eine Familiendatei – bitte über „Bibliothek öffnen“ laden.', 5000); return; }
         if (j.owners) j.owners.forEach(o => { if (o && o.name && !settings.owners.some(x => x.name === o.name)) settings.owners.push({name: o.name, color: o.color || '#8c8378'}); });
-        saveSettings();
+        saveSettings(); recordCfg('owners', settings.owners);
       } else rows = rowsToBooks(parseCsv(text));
       const r = await importBooks(rows, $('#imp-owner').value);
       toast(`${r.added} neu importiert${r.updated ? ', ' + r.updated + ' aktualisiert' : ''}${r.skipped ? ', ' + r.skipped + ' unverändert' : ''}`, 4000);
@@ -1258,13 +1389,20 @@ function bind() {
   $('#isbn-panel').addEventListener('click', isbnPanelClick);
   $('#dup-panel').addEventListener('click', dupClick);
   $('#wipe').addEventListener('click', async () => {
-    if (!books.length) return toast('Schon leer');
-    if (!confirm(`Wirklich alle ${books.length} Bücher von diesem Gerät löschen?`)) return;
-    if (!confirm('Ganz sicher? Das lässt sich nicht rückgängig machen. Vorher exportieren!')) return;
-    await DB.clear(); books = []; renderLib(); renderRecent(); toast('Alles gelöscht');
+    if (!confirm(`Die Arbeitskopie (${books.length} Bücher) auf diesem Gerät löschen? Die Familiendatei bleibt.`)) return;
+    if (pendingCount && !confirm(`Achtung: ${pendingCount} Änderungen sind noch nicht gesichert und gehen verloren. Trotzdem löschen?`)) return;
+    const at = new Date().toISOString();
+    await DB.run(['books', 'log', 'meta'], (bs, ls, ms) => { bs.clear(); ls.clear(); ms.clear(); ms.put({id: 'b-' + uid(), at, books: [], cfg: {owners: settings.owners, locations: settings.locations}, cfgAt: ''}, 'base'); });
+    books = []; pendingCount = 0; fileMeta = null; afterChange(); renderSettings(); toast('Lokale Daten gelöscht'); showChooser();
   });
+  let hiddenAt = 0;
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) Scanner.stop(); else if (currentTab === 'scan' && !dlg.open) Scanner.start();
+    if (document.hidden) { Scanner.stop(); hiddenAt = Date.now(); }
+    else {
+      if (adminMode && hiddenAt && Date.now() - hiddenAt > 30 * 60e3) setAdmin(false);
+      renderStatus();
+      if (currentTab === 'scan' && !dlg.open) Scanner.start();
+    }
   });
 }
 
@@ -1301,13 +1439,137 @@ async function checkUpdate() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkUpdate(); });
 
+/* ---------- Familiendatei: öffnen, zusammenführen, sichern ---------- */
+const FILE_APP = 'buecherregal', FILE_VERSION = 2;
+const cleanFileName = n => String(n || 'bibliothek.json').replace(/(?:[ _-]\d{1,2}|\s?\(\d{1,3}\))(?=\.json$)/i, '');
+const fmtTime = iso => { try { return new Date(iso).toLocaleString('de-DE', {day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit'}); } catch (e) { return iso; } };
+const daysSince = iso => iso ? (Date.now() - Date.parse(iso)) / 864e5 : Infinity;
+const needsSave = () => pendingCount > 0 || !fileMeta || !!fileMeta.baseDirty;
+function pickLibraryFile() { const i = $('#lib-file'); i.value = ''; i.click(); }
+async function openLibraryFile(file) {
+  let j;
+  try { j = JSON.parse(await readFileText(file)); } catch (e) { toast('Die Datei lässt sich nicht lesen – beschädigt oder lädt iCloud sie noch?', 6000); return false; }
+  if (!j || j.app !== FILE_APP) { toast('Das ist keine Bücherregal-Datei.', 5000); return false; }
+  if (+j.version > FILE_VERSION) { toast('Die Datei stammt von einer neueren App-Version – bitte erst die App aktualisieren.', 6000); return false; }
+  if (!j.base) {
+    if (!confirm('Das ist ein Backup-Stand oder eine Liste, keine Familiendatei. Die Bücher daraus importieren?')) return false;
+    const r = await importBooks(Array.isArray(j) ? j : (j.books || []), '');
+    toast(`${r.added} neu importiert${r.updated ? ', ' + r.updated + ' aktualisiert' : ''}`, 4000); return false;
+  }
+  const localBase = await DB.getMeta('base'), localLog = await DB.all('log');
+  const fileLog = Array.isArray(j.log) ? j.log : [];
+  const fileIds = new Set(fileLog.map(e => e.id)), knownIds = new Set(localLog.map(e => e.id));
+  const newRemote = fileLog.filter(e => !knownIds.has(e.id));
+  // Konflikte: dasselbe Buch und Feld hier (noch ungesichert) und woanders geändert
+  const mine = new Map();
+  for (const e of localLog) if (e.pending && !fileIds.has(e.id) && e.e === 'book') { const s = mine.get(e.eid) || new Set(); (e.f ? Object.keys(e.f) : ['*']).forEach(k => s.add(k)); mine.set(e.eid, s); }
+  const conflicts = new Set();
+  for (const e of newRemote) if (e.e === 'book' && mine.has(e.eid)) { const s = mine.get(e.eid); if (!e.f || s.has('*') || Object.keys(e.f).some(k => s.has(k))) conflicts.add(e.eid); }
+  const merged = new Map();
+  for (const e of fileLog) merged.set(e.id, {...e, pending: 0});
+  for (const e of localLog) if (!merged.has(e.id)) merged.set(e.id, e);
+  const mlog = [...merged.values()];
+  const mbase = mergeBases(localBase, j.base);
+  const fileBaseIds = new Map((j.base.books || []).map(x => [x.id, x.updated || '']));
+  const baseDirty = (mbase.books || []).some(x => !fileBaseIds.has(x.id) || (x.updated || '') > fileBaseIds.get(x.id));
+  const st = materialize(mbase, mlog);
+  const now = new Date().toISOString();
+  fileMeta = {name: cleanFileName(file.name), openedAt: now, savedAt: (fileMeta && fileMeta.savedAt) || '', fileSavedAt: j.savedAt || '', fileSavedBy: j.savedBy || '', baseDirty};
+  await DB.run(['books', 'log', 'meta'], (bs, ls, ms) => {
+    bs.clear(); st.books.forEach(b => bs.put(b));
+    ls.clear(); mlog.forEach(e => ls.put(e));
+    ms.put(mbase, 'base'); ms.put(fileMeta, 'file');
+  });
+  books = st.books; pendingCount = mlog.filter(e => e.pending).length;
+  if (Array.isArray(st.cfg.owners) && st.cfg.owners.length) settings.owners = st.cfg.owners;
+  if (Array.isArray(st.cfg.locations) && st.cfg.locations.length) settings.locations = st.cfg.locations;
+  saveSettings(); afterChange(); renderSettings();
+  const who = [...new Set(newRemote.map(e => e.user).filter(u => u && u !== settings.me))];
+  let msg = newRemote.length ? `${newRemote.length} neue Änderungen${who.length ? ' von ' + who.join(', ') : ''} übernommen` : 'Bibliothek geöffnet – alles aktuell';
+  if (pendingCount || baseDirty) msg += ` · ${pendingCount || 'einige'} eigene noch sichern`;
+  toast(msg, 5000);
+  if (conflicts.size) setTimeout(() => alert(`${conflicts.size} ${conflicts.size === 1 ? 'Buch wurde' : 'Bücher wurden'} hier und auf einem anderen Gerät gleichzeitig geändert. Es gilt jeweils die neuere Änderung:\n\n` + [...conflicts].slice(0, 8).map(id => '• ' + ((books.find(b => b.id === id) || {}).title || id)).join('\n')), 400);
+  return true;
+}
+async function saveLibrary(isNew) {
+  const base = await DB.getMeta('base'), log = await DB.all('log');
+  const now = new Date().toISOString();
+  const data = {app: FILE_APP, version: FILE_VERSION, kind: 'library', savedAt: now, savedBy: settings.me || '', device: DEVICE_ID, base, log: log.map(({pending, ...e}) => e)};
+  const name = (fileMeta && fileMeta.name) || 'bibliothek.json';
+  const ok = await shareFiles([new File([JSON.stringify(data)], name, {type: 'application/json'})], name);
+  if (!ok) { toast('Nicht gesichert – die Änderungen bleiben vorgemerkt.', 4000); return false; }
+  fileMeta = {...(fileMeta || {}), name, savedAt: now, baseDirty: false, openedAt: (fileMeta && fileMeta.openedAt) || now};
+  await DB.run(['log', 'meta'], (ls, ms) => { log.forEach(e => { if (e.pending) ls.put({...e, pending: 0}); }); ms.put(fileMeta, 'file'); });
+  pendingCount = 0; renderStatus(); renderFilePanel();
+  toast(isNew ? 'Familiendatei angelegt – im geteilten iCloud-Ordner ablegen.' : 'Gesichert.', 4000);
+  return true;
+}
+function renderStatus() {
+  const pill = $('#savepill'); if (!pill) return;
+  pill.hidden = false;
+  if (!fileMeta) { pill.className = 'savepill'; pill.textContent = 'Keine Familiendatei'; }
+  else if (needsSave()) { pill.className = 'savepill'; pill.textContent = pendingCount ? `● ${pendingCount} ungesichert` : '● sichern'; }
+  else { pill.className = 'savepill ok'; pill.textContent = '✓ gesichert'; }
+  const tb = $('#topbanners'); if (!tb) return; let h = '';
+  if (adminMode) h += '<div class="adminbar"><span>Admin-Modus aktiv</span><button class="btn sm" type="button" data-tb="admin-off">Beenden</button></div>';
+  const sinceDays = daysSince(fileMeta && (fileMeta.savedAt || fileMeta.openedAt));
+  if (fileMeta && needsSave() && (pendingCount >= 10 || (pendingCount && sinceDays > 1))) h += `<div class="banner"><span>${pendingCount === 1 ? '1 Änderung ist' : pendingCount + ' Änderungen sind'} noch nicht in der Familiendatei.</span><button class="btn sm" type="button" data-tb="save">Jetzt sichern</button></div>`;
+  if (!fileMeta && books.length) h += '<div class="banner"><span>Noch nicht mit der Familiendatei verbunden.</span><button class="btn sm" type="button" data-tb="open">Einrichten</button></div>';
+  if (backupRemindOn() && books.length && daysSince(settings.lastBackup ? new Date(settings.lastBackup).toISOString() : '') > 70) h += `<div class="banner"><span>${settings.lastBackup ? 'Zeit für einen neuen Backup-Stand (alle 10 Wochen).' : 'Noch kein Backup-Stand exportiert.'}</span><button class="btn sm" type="button" data-tb="backup">Exportieren</button></div>`;
+  tb.innerHTML = h;
+}
+const backupRemindOn = () => settings.backupRemind === undefined ? settings.me === 'Marcel' : !!settings.backupRemind;
+function renderBackupInfo() {
+  const cb = $('#backup-remind'); if (cb) cb.checked = backupRemindOn();
+  const el = $('#backup-info'); if (el) el.textContent = settings.lastBackup ? 'Letzter Backup-Stand: ' + fmtTime(new Date(settings.lastBackup).toISOString()) : 'Noch kein Backup-Stand exportiert.';
+}
+function renderFilePanel() {
+  const el = $('#file-panel'); if (!el) return;
+  if (!fileMeta) { el.innerHTML = `<div class="filebox"><div class="big">Noch nicht verbunden</div>Öffne die Familiendatei aus dem geteilten iCloud-Ordner – oder lege sie an, wenn es sie noch nicht gibt.</div>
+    <div class="row" style="margin-top:10px"><button class="btn" type="button" data-file="open">Bibliothek öffnen …</button><button class="btn sec" type="button" data-file="save">Neue Familiendatei anlegen</button></div>`; return; }
+  el.innerHTML = `<div class="filebox"><div class="big">${esc(fileMeta.name)}</div>
+    Zuletzt geöffnet: ${fileMeta.openedAt ? fmtTime(fileMeta.openedAt) : '–'}<br>
+    Zuletzt gesichert: ${fileMeta.savedAt ? fmtTime(fileMeta.savedAt) : '–'}${fileMeta.fileSavedBy ? ` · Datei zuletzt von ${esc(fileMeta.fileSavedBy)}` : ''}<br>
+    <b>${needsSave() ? (pendingCount ? (pendingCount === 1 ? '1 Änderung' : pendingCount + ' Änderungen') + ' noch nicht gesichert' : 'Noch nicht gesichert') : '✓ Alles gesichert'}</b></div>
+    <div class="row" style="margin-top:10px"><button class="btn" type="button" data-file="save">Sichern</button><button class="btn sec" type="button" data-file="open">Bibliothek öffnen …</button></div>
+    <p class="muted small" style="margin-top:8px">Sichern auf iPhone/iPad: im Teilen-Menü „In Dateien sichern“ → geteilten Ordner wählen → „Ersetzen“.</p>`;
+}
+function showChooser() {
+  $('#ch-me').innerHTML = ownerNames().map(n => `<option ${n === settings.me ? 'selected' : ''}>${esc(n)}</option>`).join('');
+  $('#chooser-text').innerHTML = !fileMeta
+    ? 'Alle in der Familie teilen sich <b>eine</b> Datei in iCloud, z. B. <i>bibliothek.json</i> im geteilten Ordner. Öffne sie hier – oder lege sie an, wenn es sie noch nicht gibt.'
+    : `Zuletzt geöffnet vor ${Math.floor(daysSince(fileMeta.openedAt))} Tagen (${esc(fileMeta.name)}). Öffne die Familiendatei, um die Änderungen der anderen zu holen.${pendingCount ? ` Deine ${pendingCount} ungesicherten Änderungen bleiben dabei erhalten.` : ''}`;
+  $('#ch-new').hidden = !!fileMeta;
+  $('#chooser').hidden = false;
+}
+function hideChooser() { $('#chooser').hidden = true; }
+function setAdmin(on) {
+  adminMode = !!on;
+  try { on ? sessionStorage.setItem('buecherregal.admin', '1') : sessionStorage.removeItem('buecherregal.admin'); } catch (e) {}
+  document.body.classList.toggle('admin', adminMode);
+  renderStatus(); if (currentTab === 'settings') renderSettings();
+  toast(adminMode ? 'Admin-Modus aktiv' : 'Admin-Modus beendet');
+}
+
 /* ---------- Start ---------- */
 (async () => {
   loadSettings(); makeIcon(); bind();
-  try { await DB.open(); books = await DB.all(); }
+  try { adminMode = sessionStorage.getItem('buecherregal.admin') === '1'; } catch (e) {}
+  document.body.classList.toggle('admin', adminMode);
+  try {
+    await DB.open(); books = await DB.all();
+    fileMeta = (await DB.getMeta('file')) || null;
+    if (!(await DB.getMeta('base'))) {   // Umstellung: bisheriger Bestand wird der Ausgangsstand
+      const at = new Date().toISOString();
+      await DB.setMeta('base', {id: 'b-' + uid(), at, books: books.map(b => ({...b, updated: b.updated || b.added || at})), cfg: {owners: settings.owners, locations: settings.locations}, cfgAt: books.length ? at : ''});
+    }
+    const log = await DB.all('log'); pendingCount = log.filter(e => e.pending).length;
+    lastTs = log.reduce((m, e) => e.dev === DEVICE_ID && e.ts > m ? e.ts : m, '');
+  }
   catch (e) { books = []; toast('Speicher nicht verfügbar – privater Modus?', 5000); }
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-  renderLib(); renderRecent(); checkUpdate();
+  renderLib(); renderRecent(); renderStatus(); checkUpdate();
+  if (!fileMeta || daysSince(fileMeta.openedAt) > 3) showChooser();
 })();
 </script>
 </body>
