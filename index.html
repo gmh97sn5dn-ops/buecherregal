@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2026-12-23g">
+<meta name="app-version" content="2026-12-23h">
 <title>Bücherregal</title>
 <style>
 :root{color-scheme:light dark;--paper:#faf7f1;--card:#ffffff;--field:#ffffff;--ink:#1b1713;--muted:#574e45;--line:#c9bdaa;--accent:#1d5444;--on:#ffffff;--accent2:#d3e6dd;--danger:#96290f;--dangerbg:#fbe1d9;--warn:#5f3b00;--warnbg:#fdedc6;--warnline:#dcb964;--star:#b06a00;--hdr:rgba(250,247,241,.95);--r:14px;
@@ -158,6 +158,7 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 dialog:focus{outline:0}
 #finish .ph span,#finish .ph small{display:none}
 .tabbar button{min-width:0}
+.hint{margin:10px 0;padding:12px 14px}.hint p{margin:4px 0 0}.hintrow{width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line,#ccc);margin-top:8px;padding:12px 0 4px;min-height:44px;cursor:pointer}.hintrow .info>span{display:block}
 </style>
 </head>
 <body>
@@ -218,6 +219,7 @@ dialog:focus{outline:0}
       <input id="isbn-input" class="t" inputmode="numeric" placeholder="ISBN eintippen" autocomplete="off">
       <button class="btn sec" type="submit">Suchen</button>
     </form>
+    <div id="isbn-hint" aria-live="polite"></div>
     <div class="row" style="margin-top:10px">
       <button class="btn ghost" id="manual-add" type="button">Buch ohne ISBN erfassen</button>
     </div>
@@ -577,6 +579,38 @@ function normIsbn(raw) {
   if (valid10(s)) { const b = '978' + s.slice(0, 9); return b + check13(b); }
   return null;
 }
+
+/* Vertippte ISBN: alle gültigen Nummern, die sich nur um eine Ziffer oder einen Zahlendreher unterscheiden (Prüfziffer zuerst) */
+function isbnFixes(raw) {
+  const s = cleanIsbn(raw), out = [], add = x => { const n = normIsbn(x); if (n && !out.includes(n)) out.push(n); }, D = '0123456789';
+  if (!/^\d{9,13}$|^\d{9}X$/.test(s) || s.length === 11) return out;
+  if (s.length === 13 || s.length === 10) {
+    for (const d of D + (s.length === 10 ? 'X' : '')) add(s.slice(0, -1) + d);
+    for (let i = 0; i < s.length - 1; i++) add(s.slice(0, i) + s[i + 1] + s[i] + s.slice(i + 2));
+    for (let i = 0; i < s.length - 1; i++) for (const d of D) add(s.slice(0, i) + d + s.slice(i + 1));
+  } else for (let i = s.length; i >= 0; i--) for (const d of D + (s.length === 9 && i === 9 ? 'X' : '')) add(s.slice(0, i) + d + s.slice(i));   // eine Ziffer fehlt
+  return out;
+}
+let hintRun = 0;
+async function showIsbnHint(raw) {
+  const el = $('#isbn-hint'), run = ++hintRun, s = cleanIsbn(raw), fixes = isbnFixes(raw);
+  const row = (isbn, title, sub) => `<button type="button" class="list-row hintrow" data-fix="${isbn}"><span class="info"><span class="btitle" style="margin:0">${esc(title)}</span><span class="bauthor">${esc(sub)}</span></span></button>`;
+  if (!fixes.length) { el.innerHTML = `<div class="card hint"><b>Das ist keine gültige ISBN.</b><p class="muted small">Eine ISBN hat 13 Ziffern und beginnt mit 978 oder 979, bei älteren Büchern sind es 10. Deine Eingabe hat ${s.length}.</p></div>`; return; }
+  const full = s.length === 13 || s.length === 10, why = full ? 'Die Prüfziffer passt nicht, eine Ziffer ist falsch.' : 'Es fehlt eine Ziffer.';
+  el.innerHTML = `<div class="card hint"><b>${why}</b><p class="muted small">Suche passende Bücher …</p></div>`;
+  const hits = new Map(), put = (i, r) => { if (r && r.title) hits.set(i, r); }; let failed = false;
+  const rest = fixes.filter(i => !plIsbn(i));
+  await Promise.all([
+    ...fixes.filter(plIsbn).map(i => srcPl(i).then(r => put(i, r)).catch(() => { failed = true; })),
+    rest.length ? dnbQuery(rest.map(i => 'num=' + i).join(' or '), 30).then(rs => Promise.all(rest.filter(i => rs.some(r => r.isbns.includes(i))).slice(0, 5).map(i => srcDnb(i).then(r => put(i, r))))).catch(() => { failed = true; }) : 0
+  ]);
+  if (run !== hintRun) return;
+  const list = fixes.filter(i => hits.has(i)).slice(0, 5);
+  el.innerHTML = `<div class="card hint"><b>${why}</b>` + (list.length
+    ? `<p class="muted small">Meintest du ${list.length > 1 ? 'eines davon' : 'dieses Buch'}?</p>` + list.map(i => { const r = hits.get(i); return row(i, r.title, [r.authors, r.publisher, r.year, i].filter(Boolean).join(' · ')); }).join('')
+    : `<p class="muted small">${failed ? 'Die Kataloge sind gerade nicht erreichbar.' : 'Kein ähnliches Buch gefunden.'} Vergleiche die Zahl noch einmal mit dem Buch${full ? ' oder suche mit der berechneten Prüfziffer' : ''}.</p>` + (full ? row(fixes[0], fixes[0], 'mit berechneter Prüfziffer suchen') : '')) + '</div>';
+}
+const clearIsbnHint = () => { hintRun++; $('#isbn-hint').innerHTML = ''; };
 
 /* ---------- Buchdaten suchen ---------- */
 async function fetchJson(url, ms = 9000) {
@@ -1520,9 +1554,12 @@ function bind() {
   $('#cam-msg').addEventListener('click', e => { if (e.target.closest('[data-cam]')) Scanner.start(); });
   $('#isbn-form').addEventListener('submit', e => {
     e.preventDefault(); const isbn = normIsbn($('#isbn-input').value);
-    if (!isbn) { toast('Ungültige ISBN – bitte prüfen'); return; }
+    if (!isbn) { if (cleanIsbn($('#isbn-input').value)) { $('#isbn-input').blur(); showIsbnHint($('#isbn-input').value); } return; }
+    clearIsbnHint();
     $('#isbn-input').value = ''; $('#isbn-input').blur(); handleIsbn(isbn);
   });
+  $('#isbn-input').addEventListener('input', clearIsbnHint);
+  $('#isbn-hint').addEventListener('click', e => { const b = e.target.closest('[data-fix]'); if (!b) return; const i = b.dataset.fix; clearIsbnHint(); $('#isbn-input').value = ''; handleIsbn(i); });
   $('#manual-add').addEventListener('click', () => openSheet(blankBook(), true));
   // Einstellungen
   const oe = $('#owners-edit');
