@@ -47,6 +47,7 @@
 9788304032583	Słowo Norwida	Prace Językoznawcze / Polska Akademia Nauk. Komitet Językoznawstwa, 119	Jadwiga Puzynina	Zakład Narodowy im. Ossolińskich	1990	138	Poezja polska|Językoznawstwo|Literaturoznawstwo
 9788307022666	Spadkobiercy		William Golding	"Czytelnik"	1991	201	Powieść angielska
 9788308005705	Polacy nie gęsi, Rycerze Antychrysta, Jaskółka	Dramaty wybrane, T. 3	Ludwik Hieronim Morstin	Wydaw. Literackie	1990	416	Dramat polski|Dramat (rodzaj)
+9788308046661	Rotmistrz Sosnowski – as wywiadu Drugiej Rzeczypospolitej		Henryk Ćwięk	Wydawnictwo Literackie	2011	292	
 9788310094667	Jeszcze raz o zwierzętach		Jadwiga Wernerowa	"Nasza Księgarnia"	1989	156	Publikacje dla dzieci
 9788310135629	Superrobak		Julia Donaldson	Nasza Księgarnia	2022		Książka obrazkowa|Wiersze|Komiksy i książki obrazkowe|Poezja|Dzieci|0-5 lat|6-8 lat
 9788311077706	Z "Wodnikiem" przez trzynaście mórz		Zbigniew Damski	Wydaw. Min. Obrony Narodowej	1990	318	Publicystyka polska|Transport i logistyka|Bezpieczeństwo i wojskowość
@@ -66,23 +67,35 @@
 9788323160908	Etyka w prawniczych zawodach zaufania publicznego	Prawnicze Zawody Zaufania Publicznego, t. 4		Wydawnictwo Naukowe Uniwersytetu Mikołaja Kopernika	2024	191	Praca zbiorowa|Publikacje fachowe|Publikacje naukowe|Prawnicy|Prawo i wymiar sprawiedliwości
 9788323324744	Koncepcja przywiązania – od teorii do praktyki klinicznej			Wydawnictwo Uniwersytetu Jagiellońskiego	2008	249	Psychologia
 9788323529545	Reprezentacja interesów gospodarczych i społecznych w Unii Europejskiej			Wydawnictwa Uniwersytetu Warszawskiego	2017	309	Praca zbiorowa|Publikacje naukowe|Prawo i wymiar sprawiedliwości|Gospodarka, ekonomia, finanse
+9788323611462	Wyroby i półprodukty ciastkarskie - Badania mikrobiologiczne - Pobieranie próbek PN-A-74134-1			Polski Komitet Normalizacyjny	1998	4	Normy|Publikacje urzędowe i akty prawne|Rolnictwo i leśnictwo
+9788323652427	Sprzęt boiskowy - Sprzęt do tenisa - Wymagania funkcjonalności i bezpieczeństwa oraz metody badań			Polski Komitet Normalizacyjny	2000	11	Normy|Publikacje urzędowe i akty prawne|Inżynieria i technika
+9788323693383	PN-EN 13523-0:2002 Metale powlekane metodą ciągłą – metody badań : część 0: wprowadzenie i wykaz metod badań			Polski Komitet Normalizacyjny	2002	7	Publikacje urzędowe i akty prawne
 9788323816263	Księżycowy pocałunek		Carla Neggers	"Arlekin" - Wydaw. Harlequin Enterprises	2003	383	Powieść amerykańska
 9788324021062	Autobiografia Stalina		Richard Lourie	Społeczny Instytut Wydawniczy Znak	2013	317	Powieść amerykańska
 9788324143948	Zaczęło się w Monte Carlo	Bestsellery do Kieszeni	Elizabeth Adler	Wydawnictwo Amber	2012	349	Powieść angielska
+9788324184903	Ulica milczenia	Vera / Ann Cleeves	Ann Cleeves	Amber	2024	350	Kryminał|Powieść|Proza
+9788324307784	Przemysł naftowy i gazowniczy – systemy transportu rurociągami : spawanie rurociągów			Polski Komitet Normalizacyjny	2002	59	Normy|Publikacje urzędowe i akty prawne|Inżynieria i technika
+9788324348749	Odzież ochronna - Ochrona przed deszczem			Polski Komitet Normalizacyjny	2004	17	Publikacje urzędowe i akty prawne|Medycyna i zdrowie
+9788324389704	PN-EN 12258-4:2006 Aluminium i stopy aluminium – terminy i definicje : część 4: pozostałości procesów przemysłu aluminiowego			Polski Komitet Normalizacyjny	2006	19	Publikacje urzędowe i akty prawne
 9788324635467	Przebudź się! – odkryj sekret szczęścia i życia pozbawionego problemów	Sensus. Charyzma	Joe Vitale	Wydawnictwo Helion	2012	182	
 9788324717385	Piękne kwiaty – rośliny rozmnażane z cebul, kłączy i bulw		John E. Bryan	Świat Książki	2010	224	Rolnictwo i leśnictwo
+9788325167943	Jałowe strzykawki jednorazowego użytku do podawania insuliny, z igłami lub bez igieł			Polski Komitet Normalizacyjny	2008	23	Normy|Publikacje urzędowe i akty prawne|Inżynieria i technika
 9788325331788	Zabawy z naklejkami	Enchantimals		[Ameet Sp. z o.o.]	2019	24	Książka do wypełniania|Gry i zabawki|Dzieci|0-5 lat|Edukacja i pedagogika
 9788325536589	Kodeks spółek handlowych wraz z indeksem rzeczowym	Twoje Prawo		Wydawnictwo C. H. Beck	2012	276	Prawo i wymiar sprawiedliwości
 9788325700423	Najukochańszej Matce kwiaty – modlitewnik		Stanisław Maria Kałdon	Wydawnictwo Diecezjalne i Drukarnia	2008	267	Rozważania i rozmyślania religijne
 9788325905224	Wiersze i rymowanki	Książki dla Małych i Dużych, 33	Jan Twardowski	Wydawnictwo Wilga	2012	23	Poezja dziecięca polska
 9788326232909	Piszę po śladzie – zdania : uczymy się pisać : owoce, warzywa, drzewa, kwiaty, zwierzęta – 1	Pewny Start	Dorota Szczęsna, Monika Pouch	PWN	2020	23	Ćwiczenia i zadania|Publikacje dydaktyczne|Szkoły podstawowe|Szkoły specjalne|Klasa 1.|Dziecko z niepełnosprawnością intelektualną|Edukacja i pedagogika
 9788326437700	Procedura karna	Testy	Marek Żurek	Wolters Kluwer Polska	2012	292	Ćwiczenia i zadania|Publikacje dydaktyczne|Szkoły wyższe|Prawo i wymiar sprawiedliwości
+9788326642500	Przekaźniki pomiarowe i urządzenia zabezpieczeniowe - Cz. 22-2: Badania odporności na zaburzenia elektryczne - Badanie odporności na wyładowania elektrostatyczne PN-EN 60255-22-2			Polski Komitet Normalizacyjny	2010	13	Normy|Publikacje urzędowe i akty prawne
 9788326806346	Product placement – product placement jako skuteczne narzędzie komunikacji marketingowej		Robert Niczewski	Bellini Capital	2011	127	
+9788327584588	Ochrona czystości powietrza - Oznaczanie N,N'-bis(2-aminoetylo)etylenodiaminy na stanowiskach pracy metodą wysokosprawnej chromatografii cieczowej z detekcją spektrofotometryczną PN-Z-04482			Polski Komitet Normalizacyjny	2017	6	Normy|Publikacje urzędowe i akty prawne
 9788327625540	Zapach kobiety	Światowe Życie, nr 8	Abby Green	Harlequin - HarperCollins Polska	2017	156	Powieść|Romans|Proza
 9788328076105	Bajki mają moc	Bajki, które pomagają / Małgorzata Korbiel	Małgorzata Korbiel	Wilga	2021	78	Opowiadania i nowele|Proza|Dzieci|0-5 lat|6-8 lat
+9788328117068	Star Wars – przewodnik po galaktyce – [T. 4]	Star Wars		Wydawnictwo Egmont Polska	2016	16	Publikacje dla dzieci
 9788328158023	Szósty wymiar	Liga sprawiedliwości / Scott Snyder, Jorge Jiménez, James Tynion IV, t. 4	Scott Snyder, Jerry Siegel, Joe Shuster	Egmont Polska	2020		Fantastyka|Komiks|Komiksy i książki obrazkowe
 9788328198982	Trzeci testament	Klub Świata Komiksu, album 1893	Xavier Dorison	Wydawnictwo Egmont Polska Sp. z o.o.	2020	227	Fantastyka|Komiks|Komiksy i książki obrazkowe
 9788328362826	Sardynia	#Travel&Style : podróże to styl życia	Agnieszka Masternak, Paweł Pomykalski, Agnieszka Fundowicz-Skrzyńska, Beata Garncarska	Wydawnictwo Helion	2020	297	Przewodnik turystyczny|Poradniki i przewodniki|Podróże i turystyka
+9788328731462	Ostra jazda		Ryszard Ćwirlej	Muza - Warszawskie Wydawnictwo Literackie	2024	510	Kryminał|Powieść|Proza
 9788360065860	Regulacyjna rola państwa we współczesnej gospodarce	Library of Economics & Competition Policy		Katedra Mikroekonomii. Uniwersytet Szczeciński	2006	312	
 9788360229705	Wortschatz – Deutsch im Berufsleben	Teste Dein Deutsch	Justyna Krztoń	Prolog Szkoła Języków Obcych	2014	193	Ćwiczenia i zadania|Gospodarka, ekonomia, finanse|Językoznawstwo
 9788360311622	Święty lekarz – żywot świętego wielkiego męczennika i cudotwórcy Pantelejmona dla dzieci : rysunki do kolorowania		Maria Martyniuk	Warszawska Metropolia Prawosławna	2013	23	Książka do kolorowania|Religia i duchowość
@@ -93,7 +106,9 @@
 9788360844106	Spór o społeczne funkcje edukacji – z perspektywy teorii funkcjonalizmu strukturalnego i teorii konfliktu		Sławomir Hinc	Wyższa Szkoła Zawodowa "Kadry dla Europy"	2010	304	Socjologia i społeczeństwo
 9788361253709	Sytuacja absolwentów na regionalnym rynku pracy		Anna Stępniak-Kucharska	Księży Młyn Dom Wydawniczy Michał Koliński	2009	66	Dane statystyczne|Gospodarka, ekonomia, finanse
 9788361376583	Późnośredniowieczne wyroby garncarskie z Pucka – studium małomiasteczkowej wytwórczości garncarskiej na Pomorzu Gdańskim	Źródła Archeologiczne do Dziejów Pucka	Michał Starski	Instytut Archeologii Uniwersytetu Warszawskiego	2016	291	Archeologia
+9788361704263	Ptaki świata		Enzo Terzi	PWH Arti Artur Rogala, Mariusz Rogala	2010	200	
 9788362195787	Strategia konkurencji – metody analizy sektorów i konkurentów	Klasyka Zarządzania : złota kolekcja	Michael E. Porter	MT Biznes	2010	460	Podręcznik
+9788362482504	Arabski – krok po kroku : kurs do kompleksowej i skutecznej nauki języka arabskiego dla początkujących	Audio Kurs		Edgard, jezykiobce.pl	2011		
 9788362605385	Zasady funkcjonowania spółek z udziałem skarbu państwa i jednostek samorządu terytorialnego			Ogólnopolskie Centrum Edukacji Samorządu i Administracji	2011	107	Podręcznik|Gospodarka, ekonomia, finanse
 9788362728268	Homilie i rozważania z pierwszego kwartału roku 2020	Eucharystia - wielka tajemnica wiary, Cz. 1	Ignacy Dec	Świdnicka Kuria Biskupia	2021	314	Antologia|Kazania|Rozważania i rozmyślania religijne|Publikacje religijne|Religia i duchowość
 9788362769223	Rozmówki albańskie		Mazllum Saneja	Wydawnictwo Komograf	2012	280	Rozmówki|Publikacje dydaktyczne|Językoznawstwo
@@ -116,6 +131,7 @@
 9788365841223	Mikołaj Kowalski – szara codzienność = grey everyday		Małgorzata Pawlak	Galeria Sztuki	2018		Album|Katalog wystawy|Albumy i książki artystyczne|Kultura i sztuka
 9788366209862	Zanim spłowieje pamięć		Stefania Aronowska	Machina Druku Sp. z o.o.	2023	461	Pamiętniki i wspomnienia|Literatura faktu, eseje, publicystyka|Etnologia i antropologia kulturowa|Literaturoznawstwo|Historia
 9788366250826	Koronka do krwawych łez Matki Bożej		Małgorzata. Pabis	Dom Wydawniczy "Rafael"	2019	61	Opracowanie|Koronka (modlitwa)|Publikacje religijne|Religia i duchowość
+9788366291782	Tomb Raider – archiwa – T. 2	Album - Scream Comics, 179		Scream	2021	451	Fantastyka|Antologia|Komiks przygodowy|Komiksy i książki obrazkowe
 9788366742345	Leon Romanow – malować i jeszcze raz malować = to paint and paint again			Galeria Miejska bwa	2023	107	Katalog wystawy|Album|Albumy i książki artystyczne|Kultura i sztuka
 9788366783300	Jasnogórski maj – czytanki majowe		Andrzej Zwoliński	Paulinianum	2022	74	Czytania na każdy dzień|Rozważania i rozmyślania religijne|Publikacje religijne|Religia i duchowość
 9788367520584	Krok naprzód		Jakub Kowalik	Rewizja	2025	293	Powieść obyczajowa|Proza
@@ -123,28 +139,37 @@
 9788367725385	Więcej niż mogłoby się zdawać	Void Rivals / Robert Kirkman, t. 1	Robert Kirkman	Nagle Sp. z o.o.	2024		Komiks|Science fiction comics|Science fiction|Komiksy i książki obrazkowe
 9788367889223	Arystokratka w ukropie	Arystokratka / Evžen Boček	Evžen Boček	Stara Szkoła	2024	211	Powieść|Satyra|Proza
 9788368053067	Diablo – księga Lorata		Matthew J. Kirby	Insignis	2024	171	Fantasy|Opowiadania i nowele|Proza
+9788368626506	Kicia Kocia – wyprawa po skarb	Kicia Kocia / Anita Głowińska	Anita Głowińska	Media Rodzina	2026		Opowiadania i nowele|Proza|Dzieci|0-5 lat|6-8 lat
 9788370019143	Józef Piłsudski – marzyciel i strateg – T. 1		Bohdan Urbankowski	"Alfa-Wero"	1997	566	Biografia|Bezpieczeństwo i wojskowość|Historia
 9788370060107	O naturze i łasce		Henri de Lubac	"Znak"	1986	206	
 9788370142025	Miłość i sprawiedliwość społeczna – rozważania społeczne		Stefan Wyszyński	"Pallottinum"	1993	430	Religia i duchowość
 9788370305864	Wiara ma znaczenie 2 – Jezus jest Prawdą : interaktywny cykl 8 spotkań		Josh McDowell	Księgarnia św. Jacka	2007	109	Religia i duchowość
 9788370510664	Praktyczne zastosowanie wyników badań w ekonomice i organizacji gospodarstw rolniczych oraz taksacji rolniczej			Wydaw.Uczelniane WSR-P	1998	165	Podręcznik|Publikacje dydaktyczne|Publikacje naukowe|Szkoły wyższe|Gospodarka, ekonomia, finanse
 9788370633547	Początki Polski	Mała Biblioteka / Poznańskie Towarzystwo Przyjaciół Nauk, t. 9	Zofia Hilczer-Kurnatowska	PTPN	2002	179	Historia
+9788370715465	Dodawanie i dopasowywanie – nauka logicznego myślenia poprzez zabawę 3 : dla dzieci w wieku 5-8 lat	miniLük	Ingrid Yi-Li Wang	Res Polona Wydawnictwo Edukacyjne	2009	25	
 9788370797386	Biografia głodu	Galeria	Amélie Nothomb	"Muza"	2005	164	Powieść belgijska
 9788370920265	Rorty's elective affinities – the new pragmatism and postmodern thought		Marek Kwiek	Wydaw. Naukowe IF. UAM	1996	302	Filozofia i etyka|Kultura i sztuka|Historia
 9788370961220	Potajemne gorzelnictwo – (przed, w okresie reglamentacji i obecnie) : studium z dziedziny kryminologii i polityki kryminalnej		Bogusław Sygit	Wydaw. Uczelniane WSP	1996	213	Socjologia i społeczeństwo
 9788371206986	Gniazdo na chmurze		Józef Ratajczak	Dom Wydawniczy "Rebis"	1999	190	Powieść polska
 9788371411786	Russkij âzyk po-novomu 1 – książka ćwiczeń		Wojciech Gorczyca	"Rea"	1997	104	Ćwiczenia i zadania|Publikacje dydaktyczne|Szkoły średnie|Edukacja i pedagogika|Językoznawstwo
 9788371493706	Żona? Nie ma takiego słowa!	Harlequin - Miłość i Uśmiech, 17	Stephanie Bond	"Arlekin" - Wydaw. Harlequin Enterprises	1999	154	Powieść angielska
+9788371575624	Chińska narzeczona		Mary Jo. Putney	Wydawnictwo Da Capo	2000	379	Powieść|Romans historyczny|Proza
 9788371657542	Operaty szacunkowe – przykłady – Cz. 7	Baza Eksperta		Wacetob Warszawskie Centrum Postępu Techniczno-Organizacyjnego Budownictwa. Dzia	2013	184	Poradnik
 9788371698507	W poszukiwaniu Eldorado	Zaginione Cywilizacje		"Amber"	1998	167	Wydawnictwa popularne|Archeologia
+9788371903304	Lotnictwo i kosmonautyka			Polski Komitet Normalizacyjny	1996	9	Normy|Publikacje urzędowe i akty prawne|Inżynieria i technika
+9788371985225	Kopciuszek	Najpiękniejsze Bajki Dzieciństwa		GK	1999		Literatura dla dzieci
 9788372190024	Messerschmitt Bf 109 F		Janusz Ledwoch	"Militaria"	1997	54	
 9788372312907	Ładne i proste hafty krzyżykowe – pomysły, wzory, techniki			De Agostini Polska Sp. z o.o.	1998		Poradnik|Poradniki i przewodniki|Hobby i czas wolny
 9788372435781	Microsoft Office Access 2007 – wersja polska	Krok po Kroku	Steve Lambert	Wydawnictwo RM	2007	278	Podręcznik
 9788372476746	Administracja finansowa i kontrola skarbowa	Egzamin Doradcy Podatkowego, 10	Renata Fleszar	C. H. Beck	2002	143	Poradnik|Prawo i wymiar sprawiedliwości
 9788372517708	MSR 1 – prezentacja sprawozdań finansowych	Międzynarodowe i Krajowe Regulacje Sporządzania Sprawozdań Finansowych w Praktyce		Centrum Doradztwa i Informacji Difin	2007	247	Prawo i wymiar sprawiedliwości
+9788372558664	Przedwiośnie	Klasyka Polska / Prószyński i S-ka	Stefan Żeromski	Prószyński i S-ka	2001	331	Powieść obyczajowa|Proza
+9788372640581	Zagubiony ptak		Margaret. Coel	"Pol-Nordica"	2001	238	Powieść amerykańska|Proza
 9788372722508	Od Smakosza do Fregaty – na szlaku poznańskiej cyganerii artystycznej		Ryszard Danecki	Oficyna Wydawnicza G&P Gościański & Prętnicki	2011	196	Pamiętniki polskie|Etnologia i antropologia kulturowa
 9788373009226	Kwiat i kaligrafia		Andrzej Kiejza	Wydawnictwo Diecezjalne i Drukarnia	2007	56	Poezja polska
 9788373050181	Słowa światła i miłości – Przestrogi		Jan od Krzyża	Wydaw. Karmelitów Bosych	2003	109	Aforyzmy|Rozważania i rozmyślania religijne|Proza
+9788373377868	Wichrowe Wzgórza	Klasyka Powieści	Emily Brontë	Prószyński i S-ka	2005	287	
+9788373418820	Charles Perrault – baśnie do poczytania	Książki Szczęśliwego Dzieciństwa	Charles Perrault	Publicat	2004	96	
 9788373500747	Małe tablice biologiczne			Wydawnictwo Adamantan	2005	71	Materiały pomocnicze|Tablice i wzory|Publikacje dydaktyczne
 9788373541702	Cztery święte znaki		Ludwik Mycielski	Tyniec Wydawnictwo Benedyktynów	2006	241	Wydawnictwa popularne
 9788373787469	Kryzys i co dalej?			Szkoła Główna Handlowa. Oficyna Wydawnicza	2012	193	Polityka, politologia, administracja publiczna|Socjologia i społeczeństwo|Gospodarka, ekonomia, finanse
@@ -153,8 +178,10 @@
 9788374278980	Zagadki matematyczne	Poznajemy	Krzysztof Ciesielski	Demart	2015	87	Wydawnictwa popularne
 9788374360906	Rasizm a kultura popularna		Rafał Pankowski	Wydawnictwo Trio	2006	193	Opracowanie|Publikacje naukowe|Socjologia i społeczeństwo|Kultura i sztuka
 9788374647625	Przedsiębiorczość w warunkach gospodarki globalnej – wybrane aspekty			Wydawnictwa AGH	2014	109	
+9788374770507	Benedykt XVI witamy w Polsce – trwajcie mocni w wierze	Wielka encyklopedia Jana Pawła II, nr 58	Marcin Perfuński	"Edipresse Polska"	2005	47	Encyklopedia polska|Publikacje informacyjne|Religia i duchowość
 9788374893381	Wywieranie wpływu – praktyczny przewodnik	Bestseller	B. Kim Barnes	Gdańskie Wydawnictwo Psychologiczne	2011	160	Poradnik
 9788375057225	Święta Magdalena Zofia Barat	WLK Wielcy Ludzie Kościoła	Alina Merdas	Wydawnictwo WAM	2011	115	Biografia|Historia
+9788375139143	Węgry	Praktyczny Przewodnik	Wiesława Rusin	Wydawnictwo Pascal	2010	606	Przewodnik turystyczny|Podróże i turystyka
 9788375262025	Grupowe zwolnienia – komentarz	Praktyczne Komentarze	Kazimierz Jaśkowski	Wolters Kluwer Polska	2007	281	Prawo i wymiar sprawiedliwości
 9788375589702	Nowe dni w Storset	Akuszerka / Sigrid Lunde, t. 7	Sigrid Lunde	Ringier Axel Springer Polska	2011	188	Powieść norweska
 9788375630664	Braun-Falco - dermatologia – T. 1			Wydawnictwo Czelej	2010	589	Podręcznik|Publikacje dydaktyczne|Publikacje naukowe|Szkoły wyższe
@@ -163,6 +190,7 @@
 9788375876420	Od filozofii dzieciństwa do dziecięcej filozofii życia – casus władzy (i demokracji)		Maria Szczepska-Pustkowska	Oficyna Wydawnicza "Impuls"	2011	403	Filozofia i etyka
 9788375958348	Siedem grzechów głównych dzisiaj		Joanna Petry-Mroczkowska	Wydawnictwo M	2014	179	Rozważania i rozmyślania religijne
 9788376040264	Św. Rafał Kalinowski w służbie Bogu i Ojczyźnie – 100-lecie śmierci (1907-2007) : materiały z sympozjum, Katolicki Uniwersytet Lubelski, 26 października 2007 r.			Wydawnictwo Karmelitów Bosych	2009	147	Materiały konferencyjne|Religia i duchowość
+9788376122182	Na wsi	Wokół Nas	Agnieszka Sobich	"Book House"	2009	16	Literatura dziecięca polska
 9788376204109	Nabycie przez zasiedzenie	Monografie	Stanisław Rudnicki	LexisNexis Polska	2010	232	Podręcznik|Prawo i wymiar sprawiedliwości
 9788376490823	Piece w ogrodzie – instrukcje budowy pieców kamiennych i glinianych		Claudia Lorenz-Ladener	Wydawnictwo Kos	2013	172	Poradnik|Inżynieria i technika
 9788377023303	Z wiary miłość i nadzieja	Dzieła wybrane / Janusz Nagórny	Janusz Nagórny	Wydawnictwo KUL	2011	388	Religia i duchowość
@@ -182,6 +210,7 @@
 9788379931460	Ryby w naszej kuchni			Wydawnictwo Rea-SJ	2016	192	Książka kucharska|Poradniki i przewodniki|Kulinaria
 9788380013384	Nieznajomy pośród wiatru – 2		Kanna Kii	Wydawnictwo Studio JG	2018	182	Manga|Komiks|Komiksy i książki obrazkowe|18+|Dorośli
 9788380300101	Kampus Szkoły Głównej Handlowej w Warszawie – architektura światła			Oficyna Wydawnicza SGH - Szkoła Główna Handlowa	2015	149	Album|Albumy i książki artystyczne|Historia|Nauka i badania|Architektura i budownictwo
+9788380382022	Elementarz z Sową		Ewelina Grzankowska	Przedsiębiorstwo Handlowo-Wydawnicze "ArystotelesMatusiak Marek	2019	95	Elementarz|Gry i zabawy umysłowe|Materiały pomocnicze
 9788380750661	Żona		Nike Farida	Wydawnictwo Filia	2016	460	Powieść polska
 9788380914506	Ksiądz Jerzy Popiełuszko	Fakt Książki, nr 3/2017	Milena Kindziuk	Axel Springer Polska	2017	95	Biografia|Literatura faktu, eseje, publicystyka|Historia|Religia i duchowość
 9788380955462	Zabawy logopedyczne na cztery pory roku – scenariusze do zajęć grupowych dla dzieci w wieku przedszkolnym		Dorota Krupa, Jolanta Pszczółka	Oficyna Wydawnicza "Impuls"	2018	110	Scenariusz zajęć|Publikacje dydaktyczne|Publikacje fachowe|Logopedzi|Nauczyciele przedszkoli|Przedszkola|Edukacja i pedagogika
@@ -195,7 +224,9 @@
 9788382020427	Sięgaj jak najdalej – dlaczego ludzie o szerokich zainteresowaniach wygrywają w wyspecjalizowanym świecie		David J. Epstein	Zysk i S-ka Wydawnictwo	2020	411	Opracowanie|Publikacje popularnonaukowe|Psychologia
 9788382102345	Zamieć	Glatz / Tomasz Duszyński	Tomasz Duszyński	Wydawnictwo SQN	2021	452	Kryminał|Powieść|Proza
 9788382307146	Noa	Cykl 9 / Marc Levy, t. 3	Marc Lévy	Wydawnictwo Sonia Draga	2024	352	Powieść|Sensacja (rodzaj/gatunek)|Proza
+9788382348101	Powrót milionera	Duże Litery	Izabella Frączyk, Jagna Rolska	Prószyński Media	2021	361	Proza
 9788382798661	O Jasiu i łodydze fasoli	101 Bajek, 28	Wiesław Drabik	Siedmioróg	2025		Adaptacja literacka|Wiersze|Poezja|Dzieci|0-5 lat|6-8 lat
+9788382880588	Klucz do ćwiczeń - słownik - paradygmaty	Koinī dialektos, T. 2	Andrzej Piwowar	Wydawnictwo KUL	2022	391	Ćwiczenia i zadania|Słownik grecko-polski|Publikacje naukowe|Publikacje informacyjne|Publikacje dydaktyczne|Szkoły wyższe|Językoznawstwo
 9788383085388	W chaosie uczuć		Mariola Surma	Wydawnictwo Poligraf	2025	86	Powieść obyczajowa|Proza
 9788383208268	Zaczekaj na to		Mariana Zapata	Wydawnictwo NieZwykłe Zagraniczne	2023	588	Powieść|Romans|Proza
 9788383249223	Wiersze Unitów	Aeternae veritates, Z. nr 6	Klaudia Kaproń	Ridero	2023	42	Wiersze|Poezja
@@ -214,6 +245,8 @@
 9788385706823	Ewangeliczne rozważania – (rok A)		Leszek Slipek	Wydaw. Archidiecezji Warszawskiej	1995	91	Analiza i interpretacja|Rozważania i rozmyślania religijne|Religia i duchowość
 9788385829706	Dmowski czy Piłsudski ?		Maciej Giertych	"Nortom"	1995	139	Polityka, politologia, administracja publiczna
 9788385911623	DESDes'01			Oficyna Wydawnicza Politechniki Zielonogórskiej	2001	266	Materiały konferencyjne
+9788386034505	Taryfa celna unijna			VWKiB	2020	620	Informator|Publikacje fachowe|Handlowcy i handlowczynie|Ekonomiści|Prawnicy|Prawo i wymiar sprawiedliwości|Gospodarka, ekonomia, finanse
+9788386075461	Atlas zagrożeń i ochrony środowiska geograficznego Polski – szkoła podstawowa, szkoły średnie		Bożena Kicińska	Kram	1996	39	
 9788386239306	Systems, genres, conventions	PASE Studies and Monographs, vol. 7		"Folium"	1999	181	Literatura amerykańska|Literatura angielska
 9788386526024	Przed maturą 1997 - informator			Wojewódzki Zespół Egzaminacyjny	1996		Informator|Edukacja i pedagogika
 9788386689866	Międzynarodowy arbitraż handlowy – w krajach Wspólnoty Niepodległych Państw		Andrzej Tynel	Szkoła Główna Handlowa. Oficyna Wydawnicza	1997	91	Gospodarka, ekonomia, finanse|Prawo i wymiar sprawiedliwości
@@ -234,8 +267,10 @@
 9788388410185	Szkoła wobec społecznych i kulturowych wyzwań globalizacji	Szkoła w Dobie Globalizacji		Uniwersytet Śląski. Filia	2003	277	Polityka, politologia, administracja publiczna|Edukacja i pedagogika
 9788388492105	Możliwości zastosowania do opisu sygnałów emisji akustycznej od wyładowań niezupełnych analizy statystycznej i cyfrowych metod przetwarzania sygnałów	Studia i Monografie / Politechnika Opolska, z. 146	Tomasz Boczar	Oficyna Wydawnicza PO	2003	179	Matematyka|Inżynieria i technika|Fizyka i astronomia|Informatyka i technologie informacyjne
 9788388533068	Biznes marzeń.com – zaprojektuj swoją przyszłość i osiągnij swoje marzenia dzięki e-Ekonomii!		Burke Hedges	InterNET Services Corporation of Poland	2002	114	Poradnik
+9788388737862	Wędrówka i etnogeneza w starożytności i średniowieczu			Towarzystwo Wydawnicze Historia Iagellonica	2004	456	
 9788388778827	Rys historyczny Służb Sanitarno-Epidemiologicznych w Polsce – 85-lecie Służb Sanitarno-Epidemiologicznych, 50-lecie Państwowej Inspekcji Sanitarnej – Cz. 3		Marek Ludwik Grabowski	a medica press]	2005		Dysertacje i rozprawy akademickie [Typ publikacji]|Biografie [Typ publikacji]|Historia|Medycyna i zdrowie
 9788389270344	Bóg uświęca mnie	W Ramionach Ojca		Prymasowskie Wydawnictwo Gaudentinum	2004	214	Religia i duchowość|Edukacja i pedagogika
+9788389311306	Gramatyka niemiecka dla maturzystów		Aleksandra Woźnicka	Agencja Wydawnicza MZ	2003	176	Podręcznik
 9788389434180	Nowe To lubię!			Wydawnictwo Edukacyjne	2006	231	Edukacja i pedagogika|Językoznawstwo|Literaturoznawstwo
 9788389475145	Metody i techniki optyczne w badaniach zawiesin	Badania Systemowe. Inżynieria Środowiska		Instytut Badań Systemowych PAN	2008	150	Inżynieria i technika|Geografia i nauki o Ziemi|Fizyka i astronomia|Ochrona środowiska|Transport i logistyka|Chemia
 9788389557063	Księga labiryntów Hugo – Cz. 1.			Media Service Zawada	2005		Publikacje dla dzieci
@@ -244,9 +279,11 @@
 9788390048581	Sprawdź swoją fantazję szachową		Jan Przewoźnik	Integracja	2003	161	
 9788390130507	Raport o stanie bezpieczeństwa państwa – aspekty zewnętrzne			Polski Instytut Spraw Międzynarodowych	1993	165	Polityka, politologia, administracja publiczna|Bezpieczeństwo i wojskowość|Historia
 9788390171463	Okręg Krakowski Służby Zwycięstwu Polski - Związku Walki Zbrojnej - Armii Krajowej – (wybrane zagadnienia organizacyjne, personalne i bojowe)		Stanisław Piwowarski	Muzeum Historyczne m. Krakowa	1994		Historia
+9788390212425	Elżbieta Wiśniewska – wystawa malarstwa : Galeria "Pod Atlantami" w Wałbrzychu, sierpień/wrzesień 1995			Wojewódzka Biblioteka Publiczna	1995		
 9788390335308	"W ciemną mą ojczyznę" – Stanisław Grochowiak znany i nieznany : (eseje i szkice)	Tropami Pisarzy na Kresach Zachodnich. Dzieła, Biografie, Pejzaże, t. 3		Stowarzyszenie Pisarzy Polskich	1996	180	Materiały konferencyjne|Poezja polska
 9788390417226	Zamek w Łęczycy		Tadeusz Poklewski-Koziełł	Miejska Biblioteka Publiczna	1996	50	Wydawnictwa popularne|Architektura i budownictwo|Bibliotekarstwo, archiwistyka, muzealnictwo
 9788390662985	Franciszek Ksawery Martynowski – 1848-1896 : polihistor, teoretyk restauracji zabytków, krytyk sztuki	Biblioteka Towarzystwa Opieki nad Zabytkami	Bożena Wierzbicka	Towarzystwo Opieki nad Zabytkami	1998	178	Biografia|Media i komunikacja społeczna|Literaturoznawstwo|Historia
+9788391195468	Małe Lapidarium – antologia reportaży			"Taurus"	2002	157	Reportaż polski|Antologia
 9788391318348	Zapiski zwykłego studenta 1981-1983		J. J.	Wydawnictwo Eliotpol Jacek Klempis	2018	358	Pamiętniki i wspomnienia|Literatura faktu, eseje, publicystyka|Historia
 9788391359303	Historia Kielc do roku 1945		Zenon Guldon	Kieleckie Centrum Kultury. Wydaw	2000	394	Historia
 9788391482186	A stupidity vaccine – preparation for an independent living		Jan Bednarczyk	Jan Bednarczyk	2013	266	Poradnik
@@ -255,11 +292,13 @@
 9788391768907	Protection of computer systems against electromagnetic disturbances – International Carpathian Conference on EMC : ICC'02, 19th-20th September, 2002, Rzeszów-Łańcut, Poland			Polish Association of Theoretical and Applied Electrotechnics. Rzeszów division	2002	178	Materiały konferencyjne|Informatyka i technologie informacyjne|Inżynieria i technika
 9788391850824	Miłość niejedno ma imię – poezja, proza			Miejski Dom Kultury "Południe"	2006	52	Antologia|Literatura polska|Kultura i sztuka
 9788391973707	Badania i certyfikacja opakowań transportowych do towarów niebezpiecznych prowadzone zgodnie ze zrestrukturyzowanymi ostatnio przepisami międzynarodowymi – materiały ogólnokrajowego seminarium, Warszawa, 10 marzec 2004 r.			Centralny Ośrodek Badawczo-Rozwojowy Opakowań	2004		Materiały konferencyjne|Transport i logistyka|Prawo i wymiar sprawiedliwości
+9788392178507	Przewodnik krajoznawczo-historyczny ilustrowany po działdowskim powiecie (z mapą)			Towarzystwo Miłośników Ziemi Działdowskiej	2004	56	
 9788392260424	Sztuka wywiadu – lekcje Mistrza		Lawrence Grobel	Wydawnictwo Wojciech Marzec	2006	370	Podręcznik|Wywiady
 9788392383307	Małopolska 2015 – strategia rozwoju województwa małopolskiego na lata 2007-2013			Urząd Marszałkowski Województwa Małopolskiego. Kancelaria Zarządu	2006	147	Architektura i budownictwo
 9788392424260	Pan kolega i ja – korespondencja między prehistorykami Włodzimierzem Demetrykiewiczem i Józefem Kostrzewskim z lat 1913-1933		Józef Kostrzewski, Włodzimierz Demetrykiewicz	Muzeum Archeoloiczne w Krakowie	2019	236	Wydawnictwo źródłowe|Edycja krytyczna|Korespondencja|Literatura faktu, eseje, publicystyka|Publikacje naukowe|Historia|Nauka i badania
 9788392547143	Grupa II	Materiały szkoleniowe dla osób dozoru i eksploatacji, [T. 2]	Marek Tomaszewski	Stowarzyszenie Polskich Energetyków. Oddział	2009	444	Prawo i wymiar sprawiedliwości|Inżynieria i technika
 9788392792901	Prolegomena czyli Wprowadzenie do encyklik Jana Pawła II			Klub Chrześcijańsko-Demokratyczny	2008	116	Encykliki|Religia i duchowość
+9788392833864	Towary niebezpieczne – transport w praktyce		Krzysztof Grzegorczyk	Wydawnictwo ADeR	2014	468	
 9788392874829	Gmina Jakubów – atrakcyjna inwestycyjnie, turystycznie, przyjazna swoim mieszkańcom			Fotopia	2012	160	Wydawnictwa popularne
 9788392915782	Okrytogłowi		Waldemar Walpus	[Waldemar Puślecki]	2010	117	Opowiadanie polskie
 9788392997702	Lębork			Muzeum	2009	110	Fotografia niemiecka|Album|Albumy i książki artystyczne|Historia|Kultura i sztuka
@@ -274,6 +313,7 @@
 9788393939787	Logistyka przyszłości		Kazimierz Fiedorowicz	Wydawnictwo Oginiec	2018	242	Opracowanie|Publikacje naukowe|Transport i logistyka|Gospodarka, ekonomia, finanse
 9788394021702	Post-prehistoric ceramics and chalcolithic to Iron Age ground stone artefacts from the field survey in Northwestern Cyprus, 1992-1999	Polis-Pyrgos Archaeological Project, 2		Creator Publishing House	2014	250	Archeologia
 9788394062668	Wierszoterapia		Aleksandra Perycz-Szczepańska	Fundacja Hospicyjna	2017	97	Wiersze|Poezja
+9788394103620	Ikona św. Rodziny		Anita Ganoun	Wydawnictwo Użytkowe Idea	2014	40	Publikacje religijne|Religia i duchowość
 9788394144586	Gombica Staska Kubina – dramat w trzech aktach		Tomasz Krzyżanowski	Wydawnictwa Tatrzańskiego Parku Narodowego	2016	75	Dramat (gatunek literacki)|Dramat (rodzaj)
 9788394267469	Nekrologi piotrkowskiego "Tygodnia" 1873-1906	Radomszczańska Biblioteczka Regionalna, 15	Tomasz Andrzej Nowak	Polskie Towarzystwo Historyczne. Oddział w Radomsku	2019	108	Opracowanie|Publikacje naukowe|Historia|Media i komunikacja społeczna
 9788394840907	Pośród bloków – epopeja dzielnicowa		Piotr Sokołowski	[Biblioteka Analiz]	2017	102	Powieść|Proza
@@ -284,6 +324,7 @@
 9788396274502	Oblicza księżyca		Nina Nirali	Wydawnictwo Redstone	2021	202	Powieść obyczajowa|Proza|Dorośli|18+
 9788396479303	Mistrz Baśni – Czarnoksiężnik i królowa : oficjalna kampania do edukacyjnej gry fabularnej Mistrz Baśni		Marcin Kubiesa	Szkoła Wyobraźni	2024		Poradnik|Poradniki i przewodniki|Hobby i czas wolny
 9788396561220	0<cal<Ona – tomik poezji		Barbara Kwiatanowska	[Barbara Kwiatanowska]	2022		Wiersze|Poezja
+9788396725066	Love story called life		Jacek Jelonek, Oliwer Kubiak, Magdalena Niewelt	OK Productions sp. z o.o.	2023	120	Poradnik|Poradniki i przewodniki|Prawo i wymiar sprawiedliwości
 9788396766021	Przemijanie – Transience : malarstwo : Manuel Sabalczyk		Manuel Sabalczyk	Stowarzyszenie Chorzowskich Artystów Plastyków	2024	52	Katalog wystawy|Album|Albumy i książki artystyczne|Kultura i sztuka
 9788396929860	Przyszłość miodu		János Térey	Wydawnictwo j, Jacek Bierut	2024	142	Antologia|Wiersze|Poezja
 9788397216587	Militarne aspekty II wojny światowej – Polska, Europa, świat		Bartosz Zakrzewski	Brda Wydawnictwo	2024	283	Opracowanie|Publikacje popularnonaukowe|Historia|Bezpieczeństwo i wojskowość
