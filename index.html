@@ -9,8 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2026-12-23h">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://obv-at-obvsg.alma.exlibrisgroup.com https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
+<meta name="app-version" content="2026-12-23i">
 <title>Bücherregal</title>
 <style>
 :root{color-scheme:light dark;--paper:#faf7f1;--card:#ffffff;--field:#ffffff;--ink:#1b1713;--muted:#574e45;--line:#c9bdaa;--accent:#1d5444;--on:#ffffff;--accent2:#d3e6dd;--danger:#96290f;--dangerbg:#fbe1d9;--warn:#5f3b00;--warnbg:#fdedc6;--warnline:#dcb964;--star:#b06a00;--hdr:rgba(250,247,241,.95);--r:14px;
@@ -111,6 +111,7 @@ body:not(.admin) .admin-only{display:none!important}
 .btn svg{width:18px;height:18px}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .cam{position:relative;border-radius:var(--r);overflow:hidden;background:#1d1a17;aspect-ratio:4/3;max-height:46vh;width:100%}
+.torch{position:absolute;right:10px;bottom:10px;z-index:2;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:22px;border:1px solid rgba(255,255,255,.45);background:rgba(29,26,23,.78);color:#fff;font:inherit;font-size:.9375rem;font-weight:600;cursor:pointer}.torch[hidden]{display:none}.torch[aria-pressed=true]{background:#ffd95a;border-color:#ffd95a;color:#1d1a17}
 .cam video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .reticle{position:absolute;left:7%;right:7%;top:28%;bottom:28%;border:2px solid rgba(255,255,255,.9);border-radius:12px;box-shadow:0 0 0 999px rgba(0,0,0,.32);pointer-events:none}
 .reticle::after{content:"";position:absolute;left:5%;right:5%;top:50%;height:2px;background:#ff6b4a;box-shadow:0 0 8px #ff6b4a;animation:scan 1.4s ease-in-out infinite alternate}
@@ -211,6 +212,7 @@ dialog:focus{outline:0}
       <video id="video" playsinline muted autoplay></video>
       <div class="reticle" id="reticle"></div>
       <div class="cam-msg" id="cam-msg" hidden></div>
+      <button class="torch" id="torch" type="button" aria-pressed="false" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg><span>Licht</span></button>
     </div>
     <div class="muted small" id="scan-status" style="margin-top:6px"></div>
     <label class="switch"><input type="checkbox" id="autosave"> Automatisch speichern, wenn Daten gefunden werden</label>
@@ -292,7 +294,7 @@ dialog:focus{outline:0}
     <p class="muted"><b>iPhone:</b> in Safari auf Teilen → „Zum Home-Bildschirm“.<br><b>Android:</b> in Chrome Menü ⋮ → „Zum Startbildschirm hinzufügen“.<br>Pro Gerät immer über dasselbe Icon öffnen – dort liegt die Arbeitskopie.</p>
 
     <div style="margin-top:28px"><button class="linkbtn" id="admin-toggle" type="button">Admin-Modus</button></div>
-    <p class="muted small" style="margin-top:12px">Buchdaten: Deutsche Nationalbibliothek, Biblioteka Narodowa (Polen), K10plus, Google Books, Open Library. Barcode-Erkennung: ZXing.</p>
+    <p class="muted small" style="margin-top:12px">Buchdaten: Deutsche Nationalbibliothek, Biblioteka Narodowa (Polen), Österreichischer Bibliothekenverbund, K10plus, Google Books, Open Library. Barcode-Erkennung: ZXing.</p>
   </section>
 </main>
 
@@ -644,7 +646,7 @@ async function fetchText(url, ms = 9000) {
 function parseMarc(xml) {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
   const val = (f, code) => { const x = f && [...f.getElementsByTagNameNS('*', 'subfield')].find(s => s.getAttribute('code') === code); return x ? x.textContent : ''; };
-  const tidy = v => String(v || '').replace(/[\u0098\u009C]/g, '').replace(/\s*[\/:;,=.]\s*$/, '').trim();
+  const tidy = v => String(v || '').replace(/[\u0098\u009C]|<<|>>/g, '').replace(/\s*[\/:;,=.]\s*$/, '').trim();
   const recs = [...doc.getElementsByTagNameNS('*', 'record')].map(x => [...x.children].filter(d => d.localName === 'datafield')).filter(d => d.length)
     .map(d => { const fields = tag => d.filter(f => f.getAttribute('tag') === tag), t = fields('245')[0]; return {fields, t, part: tidy(val(t, 'p')), num: tidy(val(t, 'n')).replace(/^\[.*\]$/, '')}; });
   if (!recs.length) return null;
@@ -660,7 +662,7 @@ function parseMarc(xml) {
   const pages = (val(fields('300')[0], 'a').match(/(\d+)\s*S/) || [])[1] || '';
   const text = [], codes = [];
   for (const x of recs) {
-    x.fields('655').forEach(f => text.push(val(f, 'a')));
+    x.fields('655').forEach(f => text.push(val(f, 'a'))); x.fields('689').forEach(f => { if (val(f, 'A') === 'f') text.push(val(f, 'a')); });
     x.fields('653').forEach(f => { const v = val(f, 'a'); if (/^\(VLB-WN\)/.test(v)) text.push(v.replace(/^[^:]*:\s*/, '').replace(/^[^\/]*\/\s*/, '')); });
     text.push(val(x.t, 'b'), x.part.split(' : ')[1] || '');
     [...x.fields('082'), ...x.fields('084')].forEach(f => { const a = [...f.getElementsByTagNameNS('*', 'subfield')].filter(s => s.getAttribute('code') === 'a').map(s => s.textContent.trim()); if (f.getAttribute('tag') === '082' || a.length <= 4 && a.some(v => /^([BKS]|\d{3}(\.\d+)?)$/.test(v))) codes.push(...a); else if (a.includes('B')) codes.push('B'); });
@@ -669,6 +671,11 @@ function parseMarc(xml) {
 }
 async function srcDnb(isbn) {
   return parseMarc(await fetchText('https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D' + isbn + '&recordSchema=MARC21-xml&maximumRecords=5'));
+}
+// Österreichischer Bibliothekenverbund (alte Bücher sind dort oft nur mit ISBN-10 verzeichnet)
+async function srcObv(isbn) {
+  const q = ['alma.isbn=' + isbn, isbn10(isbn) && 'alma.isbn=' + isbn10(isbn)].filter(Boolean).join(' or ');
+  return parseMarc(await fetchText('https://obv-at-obvsg.alma.exlibrisgroup.com/view/sru/43ACC_NETWORK?version=1.2&operation=searchRetrieve&recordSchema=marcxml&maximumRecords=5&query=' + encodeURIComponent(q)));
 }
 async function srcK10(isbn) {
   return parseMarc(await fetchText('https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb%3D' + isbn + '&maximumRecords=5&recordSchema=marcxml'));
@@ -700,6 +707,10 @@ async function lookup(isbn) {
   lastLookupLog = res.map((r, i) => names[i] + ': ' + (r.status === 'rejected' ? 'Fehler ' + ((r.reason && (r.reason.message || r.reason.name)) || '') : (r.value ? 'ok' : 'nichts'))).join(' · ');
   const out = {title:'', series:'', authors:'', publisher:'', year:'', pages:'', cover:'', genre:''};
   for (const r of order.map(i => res[i])) if (r.status === 'fulfilled' && r.value) for (const k in out) if (!out[k] && r.value[k]) out[k] = String(r.value[k]);
+  if (!out.title) {
+    try { const r = await srcObv(isbn); lastLookupLog += ' · Österreich: ' + (r ? 'ok' : 'nichts'); if (r) for (const k in out) if (!out[k] && r[k]) out[k] = String(r[k]); }
+    catch (e) { lastLookupLog += ' · Österreich: Fehler ' + (e.message || e.name); }
+  }
   if (!out.cover && olOk) out.cover = olCover;
   if (!out.cover && amzOk) out.cover = amzCover;
   out.title = out.title.replace(/\s*\((German|English) Edition\)\s*$/i, '');
@@ -943,7 +954,7 @@ const Scanner = {
         }
       }
       if (currentTab !== 'scan') { this.starting = false; this.stop(); return; }
-      this.running = true; camMsg(''); updatePause(); this.tick();
+      this.running = true; camMsg(''); updatePause(); this.tick(); this.initTorch();
       scanStatus('Kamera aktiv · Erkennung: ' + (this.detector ? 'Browser' : 'ZXing') + ' · Barcode waagerecht in den Rahmen halten, ca. 15 cm Abstand');
     } catch (e) {
       this.stop(); scanStatus('Fehler: ' + ((e && (e.name + ' ' + (e.message || ''))) || e));
@@ -953,8 +964,23 @@ const Scanner = {
     }
     this.starting = false;
   },
+  // Lampe: nur anbieten, wenn die Kamera sie steuern lässt; bleibt an, bis man sie ausschaltet oder die App schließt
+  torchOn: false,
+  async initTorch() {
+    const st = this.stream, tr = st && st.getVideoTracks()[0]; if (!tr || !tr.getCapabilities) return;
+    for (let i = 0; i < 4 && this.stream === st; i++) {   // manche Geräte melden die Lampe erst kurz nach dem Start
+      if (tr.getCapabilities().torch) { $('#torch').hidden = false; if (this.torchOn) await this.setTorch(true); return; }
+      await sleep(400);
+    }
+  },
+  async setTorch(on) {
+    const tr = this.stream && this.stream.getVideoTracks()[0]; if (!tr) return;
+    try { await tr.applyConstraints({advanced: [{torch: on}]}); this.torchOn = on; }
+    catch (e) { this.torchOn = false; toast('Die Lampe lässt sich gerade nicht schalten'); }
+    $('#torch').setAttribute('aria-pressed', String(this.torchOn)); $('#torch span').textContent = this.torchOn ? 'Licht aus' : 'Licht';
+  },
   stop() {
-    this.running = false; cancelAnimationFrame(this.raf);
+    this.running = false; cancelAnimationFrame(this.raf); $('#torch').hidden = true;
     if (this.stream) this.stream.getTracks().forEach(t => t.stop()); this.stream = null;
     const v = $('#video'); if (v) v.srcObject = null;
   },
@@ -1362,7 +1388,7 @@ function parseMarcAll(xml) {
     const fields = tag => dfs.filter(d => d.getAttribute('tag') === tag);
     const subs = (f, code) => f ? [...f.getElementsByTagNameNS('*', 'subfield')].filter(s => s.getAttribute('code') === code).map(s => s.textContent) : [];
     const sub = (f, code) => subs(f, code)[0] || '';
-    const tidy = v => String(v || '').replace(/[\u0098\u009C]/g, '').replace(/\s*[\/:;,=.]\s*$/, '').trim();
+    const tidy = v => String(v || '').replace(/[\u0098\u009C]|<<|>>/g, '').replace(/\s*[\/:;,=.]\s*$/, '').trim();
     const fmt = [...fields('300'), ...fields('337'), ...fields('338')].map(f => sub(f, 'a')).join(' ');
     if (/Online|CD|DVD|Audio|MP3|Kassette|Tonträger|Datenträger|Video/i.test(fmt)) continue;
     const isbns = [];
@@ -1551,6 +1577,7 @@ function bind() {
     saveSettings(); renderScanOwners();
   });
   $('#autosave').addEventListener('change', e => { settings.autoSave = e.target.checked; saveSettings(); });
+  $('#torch').addEventListener('click', () => Scanner.setTorch(!Scanner.torchOn));
   $('#cam-msg').addEventListener('click', e => { if (e.target.closest('[data-cam]')) Scanner.start(); });
   $('#isbn-form').addEventListener('submit', e => {
     e.preventDefault(); const isbn = normIsbn($('#isbn-input').value);
