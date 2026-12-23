@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://obv-at-obvsg.alma.exlibrisgroup.com https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2026-12-23i">
+<meta name="app-version" content="2026-12-23j">
 <title>Bücherregal</title>
 <style>
 :root{color-scheme:light dark;--paper:#faf7f1;--card:#ffffff;--field:#ffffff;--ink:#1b1713;--muted:#574e45;--line:#c9bdaa;--accent:#1d5444;--on:#ffffff;--accent2:#d3e6dd;--danger:#96290f;--dangerbg:#fbe1d9;--warn:#5f3b00;--warnbg:#fdedc6;--warnline:#dcb964;--star:#b06a00;--hdr:rgba(250,247,241,.95);--r:14px;
@@ -160,6 +160,18 @@ dialog:focus{outline:0}
 #finish .ph span,#finish .ph small{display:none}
 .tabbar button{min-width:0}
 .hint{margin:10px 0;padding:12px 14px}.hint p{margin:4px 0 0}.hintrow{width:100%;text-align:left;font:inherit;color:inherit;background:none;border:0;border-top:1px solid var(--line,#ccc);margin-top:8px;padding:12px 0 4px;min-height:44px;cursor:pointer}.hintrow .info>span{display:block}
+.filterbtn{flex:none;display:flex;align-items:center;gap:6px;min-height:44px;padding:0 13px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-size:.9375rem;font-weight:600;cursor:pointer}
+.filterbtn.on{border-color:var(--accent);background:var(--accent2);color:var(--accent)}
+.filterbtn b{min-width:21px;height:21px;padding:0 6px;border-radius:11px;background:var(--accent);color:var(--on);font-size:.75rem;display:inline-flex;align-items:center;justify-content:center}.filterbtn b[hidden]{display:none}
+#activef{padding:0 0 8px}#activef[hidden]{display:none}#activef .chip{background:var(--accent2);color:var(--accent);border-color:transparent;font-weight:600}#activef .chip span{opacity:.75}
+#activef .chip.plain{background:none;border-color:transparent;text-decoration:underline;color:var(--ink);font-weight:400}
+#pick .sheet-inner{padding-bottom:0}#pick .chip{min-height:42px}
+.fgroup{padding:14px 0 6px;border-top:1px solid var(--line)}.fgroup:first-of-type{border-top:0}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px}.fhead h3{margin:0;font-size:1rem}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg button{border:0;background:none;color:var(--muted);font:inherit;font-size:.8125rem;padding:0 11px;min-height:36px;cursor:pointer}.seg button.on{background:var(--ink);color:var(--paper);font-weight:600}
+#pick .chip.off{text-decoration:line-through;text-decoration-thickness:2px}
+#pick-foot{position:sticky;bottom:0;display:flex;gap:10px;margin:10px -16px 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:var(--paper);border-top:1px solid var(--line)}#pick-foot .btn:last-child{flex:1 1 auto}#pick-foot{flex-wrap:wrap}@media(max-width:20em){#pick-foot .btn{padding:8px 12px}}
+#pick .chip.zero:not(.on){color:var(--muted);background:none}
 </style>
 </head>
 <body>
@@ -167,16 +179,7 @@ dialog:focus{outline:0}
   <div id="libbar">
     <div class="toolbar">
       <input id="q" class="search" type="search" placeholder="Titel, Autor, Genre, ISBN …" autocomplete="off">
-    </div>
-    <div class="toolbar">
-      <select id="genref" class="t" aria-label="Genre"></select>
-      <select id="locf" class="t" aria-label="Standort"></select>
-      <select id="sort" class="t" aria-label="Sortierung">
-        <option value="added">Neueste</option>
-        <option value="title">Titel</option>
-        <option value="author">Autor</option>
-        <option value="rating">Bewertung</option>
-      </select>
+      <button id="filterbtn" class="filterbtn" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span>Filter</span><b id="filtern" hidden></b></button>
     </div>
     <div class="chips" id="owner-filter"></div>
   </div>
@@ -186,6 +189,7 @@ dialog:focus{outline:0}
   <div id="topbanners"></div>
   <!-- BIBLIOTHEK -->
   <section id="view-lib">
+    <div class="chips wrap" id="activef" hidden></div>
     <div class="muted small" id="resultcount" style="margin:0 0 10px"></div>
     <div id="grid" class="grid"></div>
   </section>
@@ -306,6 +310,7 @@ dialog:focus{outline:0}
 </nav>
 
 <dialog id="sheet"><div class="sheet-inner"><div class="grab"></div><div id="sheet-body"></div></div></dialog>
+<dialog id="pick" aria-labelledby="pick-title"><div class="sheet-inner"><div class="grab"></div><div id="pick-body"></div></div></dialog>
 <dialog id="finish"><div class="sheet-inner"><div class="grab"></div><div id="finish-body"></div></div></dialog>
 <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
 <input type="file" id="lib-file" multiple hidden>
@@ -718,7 +723,53 @@ async function lookup(isbn) {
 }
 
 /* ---------- Darstellung ---------- */
-const state = {q: '', owner: '', sort: 'added', list: '', loc: '', genre: ''};
+const newFilters = () => Object.fromEntries(['mark', 'owner', 'loc', 'genre', 'cond'].map(k => [k, {not: false, v: []}]));
+const state = {q: '', sort: 'added', f: newFilters()};
+/* Filter: je Gruppe mehrere Werte, als „nur“ (einer davon trifft zu) oder „nicht“ (keiner davon); '-' = ohne Angabe */
+const MARKS = {want: '🔖 Will ich lesen', reading: '📖 Lese ich gerade', love: '★ Lieblinge', read: '✓ Gelesen', unread: '○ Ungelesen', lent: 'Verliehen'};
+const GROUPS = {
+  owner: {title: 'Gehört', none: 'ohne Besitzer', base: () => ownerNames().filter(Boolean), of: b => [b.owner || '-']},
+  mark: {title: 'Meine Listen', base: () => Object.keys(MARKS), of: b => [mine(b, 'wantBy') && 'want', mine(b, 'readingBy') && 'reading', rating(b) >= 4 && 'love', readByMe(b) ? 'read' : 'unread', b.lentTo && 'lent'].filter(Boolean)},
+  loc: {title: 'Standort', none: 'ohne Standort', base: () => settings.locations, of: b => [b.location || '-']},
+  genre: {title: 'Genre', none: 'ohne Genre', base: () => [], of: b => { const g = splitNames(b.genre); return g.length ? g : ['-']; }},
+  cond: {title: 'Zustand', none: 'ohne Zustand', base: () => [], of: b => [b.condition || '-']}
+};
+const SORTS = [['added', 'Neueste'], ['title', 'Titel'], ['author', 'Autor'], ['rating', 'Bewertung']];
+const fName = (k, v) => v === '-' ? GROUPS[k].none : k === 'mark' ? MARKS[v] : v;
+const fCount = () => Object.values(state.f).reduce((n, f) => n + f.v.length, 0);
+function fOk(k, b) {
+  const f = state.f[k]; if (!f.v.length) return true;
+  const has = GROUPS[k].of(b);
+  return f.not ? !f.v.some(x => has.includes(x)) : k === 'mark' ? f.v.every(x => has.includes(x)) : f.v.some(x => has.includes(x));   // Listen müssen alle zutreffen
+}
+function libList(skip) {   // alle Filter außer „skip“
+  const q = state.q.trim().toLowerCase();
+  return books.filter(b => Object.keys(GROUPS).every(k => k === skip || fOk(k, b)) &&
+    (!q || [b.title, b.authors, b.isbn, b.publisher, b.note, b.location, b.lentTo, b.readBy ? 'gelesen ' + b.readBy : 'ungelesen', mine(b, 'wantBy') ? 'leseliste' : '', b.genre, b.series, b.condition, b.summary, pf(b, 'review')].join(' ').toLowerCase().includes(q)));
+}
+function fOptions(k) {   // Zahlen passend zu den übrigen Filtern, z. B. nur Sanjas Bücher
+  const n = {}, all = new Set(GROUPS[k].base()); state.f[k].v.forEach(x => all.add(x));
+  books.forEach(b => GROUPS[k].of(b).forEach(x => all.add(x))); libList(k).forEach(b => GROUPS[k].of(b).forEach(x => n[x] = (n[x] || 0) + 1));
+  const o = [...all].filter(x => x !== '-');
+  if (k === 'genre') o.sort((a, b) => a.localeCompare(b, 'de')); if (k === 'cond') o.sort((a, b) => CONDITIONS.findIndex(c => c[0] === a) - CONDITIONS.findIndex(c => c[0] === b));
+  if (all.has('-')) o.push('-');
+  return o.map(v => [v, n[v] || 0]);
+}
+function toggleFilter(k, v) {
+  const f = state.f[k], on = f.v.includes(v); f.v = on ? f.v.filter(x => x !== v) : [...f.v, v];
+  if (!on && k === 'mark' && !f.not && (v === 'read' || v === 'unread')) f.v = f.v.filter(x => x === v || (x !== 'read' && x !== 'unread'));
+  if (!f.v.length) f.not = false;
+}
+function renderFilters() {
+  const cnt = libList().length;
+  const group = k => { const f = state.f[k], o = fOptions(k); if (k === 'cond' && o.length < 2) return '';
+    return `<section class="fgroup"><div class="fhead"><h3>${GROUPS[k].title}</h3><div class="seg" role="group" aria-label="${GROUPS[k].title}: nur oder nicht"><button type="button" class="${f.not ? '' : 'on'}" data-g="${k}" data-not="0" aria-pressed="${!f.not}">nur</button><button type="button" class="${f.not ? 'on' : ''}" data-g="${k}" data-not="1" aria-pressed="${f.not}">nicht</button></div></div>
+      <div class="chips wrap">${o.map(([v, n]) => { const on = f.v.includes(v); return `<button type="button" class="chip ${on ? 'on' + (f.not ? ' off' : '') : ''}${n ? '' : ' zero'}" data-g="${k}" data-v="${esc(v)}" aria-pressed="${on}">${k === 'owner' && v !== '-' ? `<span class="dot" style="background:${ownerColor(v)}"></span>` : ''}${esc(fName(k, v))} <span class="n">${n}</span></button>`; }).join('')}</div></section>`; };
+  $('#pick-body').innerHTML = `<h2 id="pick-title" style="margin:0 0 8px">Filtern und sortieren</h2>
+    <section class="fgroup"><div class="fhead"><h3>Sortieren</h3></div><div class="chips wrap">${SORTS.map(([v, t]) => `<button type="button" class="chip ${state.sort === v ? 'on' : ''}" data-sort="${v}" aria-pressed="${state.sort === v}">${t}</button>`).join('')}</div></section>
+    ${Object.keys(GROUPS).map(group).join('')}
+    <div id="pick-foot"><button type="button" class="btn ghost" data-clear ${fCount() ? '' : 'disabled'}>Zurücksetzen</button><button type="button" class="btn" data-done>${cnt === 1 ? '1 Buch' : cnt + ' Bücher'} anzeigen</button></div>`;
+}
 const firstAuthor = a => String(a || '').split(/[,;]/)[0].trim();
 function lastName(a) { const f = String(a || '').split(';')[0]; if (f.includes(',') && f.split(',').length === 2 && !/\s/.test(f.split(',')[0].trim()) ) return f.split(',')[0].trim(); const w = firstAuthor(a).split(/\s+/); return w[w.length - 1] || ''; }
 function coverHtml(b, tag = true) {
@@ -738,32 +789,27 @@ function renderLib() {
   $('#count').textContent = books.length === 1 ? '1 Buch' : books.length + ' Bücher';
   const counts = {}; books.forEach(b => counts[b.owner] = (counts[b.owner] || 0) + 1);
   const nWant = books.filter(b => mine(b, 'wantBy')).length, nLove = books.filter(b => rating(b) >= 4).length, nUnread = books.filter(b => !readByMe(b)).length;
-  const locs = [...new Set([...settings.locations, ...books.map(b => b.location).filter(Boolean)])];
-  const locCount = {}; books.forEach(b => locCount[b.location || ''] = (locCount[b.location || ''] || 0) + 1);
-  if (state.loc && !locs.includes(state.loc) && state.loc !== '-') state.loc = '';
-  $('#locf').innerHTML = `<option value="">Ort: alle</option>` + locs.map(l => `<option value="${esc(l)}" ${state.loc === l ? 'selected' : ''}>${esc(l)} (${locCount[l] || 0})</option>`).join('') + (locCount[''] ? `<option value="-" ${state.loc === '-' ? 'selected' : ''}>ohne Standort (${locCount['']})</option>` : '');
-  const gc = {}; let g0 = 0; books.forEach(b => { const g = splitNames(b.genre); if (!g.length) g0++; g.forEach(x => gc[x] = (gc[x] || 0) + 1); });
-  if (state.genre && state.genre !== '-' && !gc[state.genre]) state.genre = '';
-  $('#genref').innerHTML = '<option value="">Genre: alle</option>' + Object.keys(gc).sort((a, b) => a.localeCompare(b, 'de')).map(g => `<option value="${esc(g)}" ${state.genre === g ? 'selected' : ''}>${esc(g)} (${gc[g]})</option>`).join('') + (g0 ? `<option value="-" ${state.genre === '-' ? 'selected' : ''}>ohne Genre (${g0})</option>` : '');
-  $('#owner-filter').innerHTML =
-    `<button class="chip list ${state.list === 'want' ? 'on' : ''}" data-l="want">🔖 Will ich lesen <span class="n">${nWant}</span></button>` +
-    `<button class="chip list ${state.list === 'love' ? 'on' : ''}" data-l="love">★ Lieblinge <span class="n">${nLove}</span></button>` +
-    `<button class="chip list ${state.list === 'unread' ? 'on' : ''}" data-l="unread">○ Ungelesen <span class="n">${nUnread}</span></button><span class="sep"></span>` +
-    `<button class="chip ${state.owner ? '' : 'on'}" data-f="">Alle <span class="n">${books.length}</span></button>` +
-    ownerNames().map(n => `<button class="chip ${state.owner === n ? 'on' : ''}" data-f="${esc(n)}"><span class="dot" style="background:${ownerColor(n)}"></span>${esc(n)} <span class="n">${counts[n] || 0}</span></button>`).join('');
-  const q = state.q.trim().toLowerCase();
-  let list = books.filter(b => (!state.owner || b.owner === state.owner) && (!state.list || (state.list === 'unread' ? !readByMe(b) : state.list === 'love' ? rating(b) >= 4 : mine(b, state.list + 'By'))) && (!state.genre || (state.genre === '-' ? !b.genre : splitNames(b.genre).includes(state.genre))) && (!state.loc || (state.loc === '-' ? !b.location : b.location === state.loc)) &&
-    (!q || [b.title, b.authors, b.isbn, b.publisher, b.note, b.location, b.lentTo, b.readBy ? 'gelesen ' + b.readBy : 'ungelesen', mine(b, 'wantBy') ? 'leseliste' : '', b.genre, b.series, b.condition, b.summary, pf(b, 'review')].join(' ').toLowerCase().includes(q)));
+  // Werte entfernen, die es nicht mehr gibt (z. B. umbenannter Standort)
+  for (const k in GROUPS) { const f = state.f[k]; if (f.v.length) { const known = new Set([...GROUPS[k].base(), ...books.flatMap(GROUPS[k].of)]); f.v = f.v.filter(x => known.has(x)); if (!f.v.length) f.not = false; } }
+  const nf = fCount(), only = (k, v) => !state.f[k].not && state.f[k].v.length === 1 && state.f[k].v[0] === v;
+  const quick = (l, n) => `<button class="chip list ${!state.f.mark.not && state.f.mark.v.includes(l) ? 'on' : ''}" data-l="${l}">${MARKS[l]} <span class="n">${n}</span></button>`;
+  $('#owner-filter').innerHTML = `<button class="chip ${nf ? '' : 'on'}" data-f="">Alle <span class="n">${books.length}</span></button>` + quick('want', nWant) + quick('love', nLove) + quick('unread', nUnread) + '<span class="sep"></span>' +
+    ownerNames().map(n => `<button class="chip ${only('owner', n) ? 'on' : ''}" data-f="${esc(n)}"><span class="dot" style="background:${ownerColor(n)}"></span>${esc(n)} <span class="n">${counts[n] || 0}</span></button>`).join('');
+  $('#filtern').textContent = nf; $('#filtern').hidden = !nf; $('#filterbtn').classList.toggle('on', nf > 0); $('#filterbtn').setAttribute('aria-label', nf ? `Filter, ${nf} aktiv` : 'Filter');
+  const act = Object.keys(GROUPS).flatMap(k => state.f[k].v.map(v => [k, v])), plain = nf === 1 && !state.f[act[0][0]].not && (act[0][0] === 'owner' || ['want', 'love', 'unread'].includes(act[0][1]));
+  $('#activef').hidden = !nf || plain;
+  $('#activef').innerHTML = act.map(([k, v]) => `<button type="button" class="chip" data-g="${k}" data-v="${esc(v)}" aria-label="Filter ${esc(fName(k, v))} entfernen">${state.f[k].not ? 'nicht ' : ''}${esc(fName(k, v))} <span aria-hidden="true">✕</span></button>`).join('') + (nf > 1 ? '<button type="button" class="chip plain" data-clear>Zurücksetzen</button>' : '');
+  const list = libList();
   const coll = new Intl.Collator('de', {sensitivity: 'base', numeric: true});
   if (state.sort === 'title') list.sort((a, b) => coll.compare(a.title, b.title));
   else if (state.sort === 'author') list.sort((a, b) => coll.compare(lastName(a.authors), lastName(b.authors)) || coll.compare(a.title, b.title));
   else if (state.sort === 'rating') list.sort((a, b) => rating(b) - rating(a) || coll.compare(a.title, b.title));
   else list.sort((a, b) => String(b.added).localeCompare(String(a.added)));
-  const filtered = state.q || state.owner || state.list || state.loc || state.genre;
+  const filtered = state.q || nf, lone = nf === 1 && !state.q && only('mark', act[0][1]) ? act[0][1] : '';
   $('#resultcount').textContent = filtered && books.length ? `${list.length} von ${books.length} Büchern` : '';
   const g = $('#grid');
   if (!books.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1"><div class="big">Noch keine Bücher</div>Tippe unten auf „Scannen“ und halte die Kamera auf den ISBN-Barcode.</div>'; }
-  else if (!list.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1">' + (state.list && !state.q && state.list !== 'unread' ? (state.list === 'want' ? 'Deine Leseliste ist leer.<br>Öffne ein Buch und tippe auf „🔖 Will ich lesen“.' : 'Noch keine Lieblinge.<br>Hier erscheinen Bücher, denen du 4 oder 5 Sterne gibst.') : 'Nichts gefunden.') + '</div>'; }
+  else if (!list.length) { g.innerHTML = '<div class="empty" style="grid-column:1/-1">' + (lone === 'want' || lone === 'love' ? (lone === 'want' ? 'Deine Leseliste ist leer.<br>Öffne ein Buch und tippe auf „🔖 Will ich lesen“.' : 'Noch keine Lieblinge.<br>Hier erscheinen Bücher, denen du 4 oder 5 Sterne gibst.') : 'Nichts gefunden.') + '</div>'; }
   else g.innerHTML = list.map(b => `<div class="book" data-id="${esc(b.id)}">${coverHtml(b)}<div class="btitle">${esc(b.title || 'Ohne Titel')}</div><div class="bauthor">${esc(b.authors)}</div></div>`).join('');
   renderStatus();
 }
@@ -1551,13 +1597,22 @@ function bind() {
     showTab(b.dataset.tab);
   });
   $('#q').addEventListener('input', e => { state.q = e.target.value; renderLib(); window.scrollTo(0, 0); });
-  $('#sort').addEventListener('change', e => { state.sort = e.target.value; renderLib(); });
-  $('#genref').addEventListener('change', e => { state.genre = e.target.value; renderLib(); window.scrollTo(0, 0); });
+  const clearFilters = () => { state.f = newFilters(); };
+  $('#filterbtn').addEventListener('click', () => { renderFilters(); $('#pick').showModal(); $('#pick .sheet-inner').scrollTop = 0; });
+  $('#pick').addEventListener('click', e => {
+    const t = e.target, b = t.closest('button'); if (t === $('#pick') || (b && 'done' in b.dataset)) { $('#pick').close(); return; }
+    if (!b) return; const d = b.dataset;
+    if (d.sort) state.sort = d.sort; else if (d.not) state.f[d.g].not = d.not === '1'; else if (d.v) toggleFilter(d.g, d.v); else if ('clear' in d) clearFilters(); else return;
+    const box = $('#pick .sheet-inner'), top = box.scrollTop; renderFilters(); box.scrollTop = top; renderLib(); window.scrollTo(0, 0);
+  });
+  $('#activef').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v) toggleFilter(b.dataset.g, b.dataset.v); else clearFilters(); renderLib(); window.scrollTo(0, 0); });
   $('#genre-run').addEventListener('click', runGenres);
-  $('#locf').addEventListener('change', e => { state.loc = e.target.value; renderLib(); window.scrollTo(0, 0); });
   $('#owner-filter').addEventListener('click', e => {
-    const l = e.target.closest('[data-l]'); if (l) { state.list = state.list === l.dataset.l ? '' : l.dataset.l; renderLib(); window.scrollTo(0, 0); return; }
-    const c = e.target.closest('[data-f]'); if (c) { state.owner = c.dataset.f; renderLib(); window.scrollTo(0, 0); }
+    const l = e.target.closest('[data-l]'), c = e.target.closest('[data-f]'); if (!l && !c) return;
+    if (l) { if (state.f.mark.not) state.f.mark = {not: false, v: []}; toggleFilter('mark', l.dataset.l); }
+    else if (!c.dataset.f) clearFilters();
+    else { const n = c.dataset.f, f = state.f.owner; state.f.owner = {not: false, v: !f.not && f.v.length === 1 && f.v[0] === n ? [] : [n]}; }
+    renderLib(); window.scrollTo(0, 0);
   });
   const openFromList = e => { const c = e.target.closest('[data-id]'); if (!c) return; const b = books.find(x => x.id === c.dataset.id); if (b) openSheet(b, false); };
   $('#grid').addEventListener('click', openFromList);
