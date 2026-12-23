@@ -19,7 +19,7 @@ jobs:
         run: |
           set -euo pipefail
           rm -rf pl
-          curl -fsSL --retry 3 https://data.bn.org.pl/db/institutions/bibs-ksiazka.marc | python3 werkzeug/katalog_pl.py pl
+          python3 werkzeug/katalog_pl.py pl
       - name: Speichern
         run: |
           git config user.name "github-actions[bot]"

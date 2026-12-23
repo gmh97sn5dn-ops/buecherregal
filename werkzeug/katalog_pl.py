@@ -1,11 +1,17 @@
 """Baut aus dem freien Buchkatalog der polnischen Nationalbibliothek (CC0, data.bn.org.pl)
 ein ISBN-Verzeichnis für die App: 4096 kleine Textdateien pl/<nr>.txt, nr = (ISBN ohne Prüfziffer) % 4096.
 Zeile: ISBN, Titel, Reihe, Autoren, Verlag, Jahr, Seiten, Schlagworte (mit Tabulator getrennt).
-Aufruf: curl … bibs-ksiazka.marc | python3 katalog_pl.py pl"""
-import os, re, sys
+Quellen: zuerst der Bestand der Nationalbibliothek (hat Vorrang), dann der gemeinsame Katalog der
+polnischen Bibliotheken (nur polnische ISBN, füllt Lücken wie Buchklub-Ausgaben).
+Dazu Reihen-Listen zum Abhaken: pl/liste-<name>.txt, gleiche Zeilen, ISBN darf leer sein.
+Aufruf: python3 katalog_pl.py pl"""
+import collections, os, re, subprocess, sys
+
+SOURCES = ['https://data.bn.org.pl/db/institutions/bibs-ksiazka.marc', 'https://data.bn.org.pl/db/networks/bibs-ksiazka.marc']
+LISTS = {'disney-klub': re.compile(r'klub\w* książ\w* disney', re.I)}
 
 SHARDS = 4096
-WANT = {b'020', b'100', b'245', b'246', b'260', b'264', b'300', b'380', b'385', b'490', b'655', b'658', b'700'}
+WANT = {b'020', b'100', b'245', b'246', b'260', b'264', b'300', b'380', b'385', b'490', b'655', b'658', b'700', b'710', b'830'}
 BORING = {'książki', 'publikacja bogato ilustrowana', 'broszura', 'dokumenty tekstowe'}
 
 def norm_isbn(raw):
@@ -52,7 +58,7 @@ def entry(f):
         for v in x.get('a', []):
             n = norm_isbn(v)
             if n and n not in isbns: isbns.append(n)
-    if not isbns or '245' not in f: return [], ''
+    if '245' not in f: return [], ''
     t = f['245'][0]
     first = lambda s, c: s.get(c, [''])[0]
     a, b, num, part = nodot(first(t, 'a')), nodot(first(t, 'b')), tidy(first(t, 'n')), nodot(first(t, 'p'))
@@ -82,30 +88,59 @@ def entry(f):
     row = [title[:240], series[:120], ', '.join(who)[:160], nodot(first(pub, 'b'))[:80], year.group(0) if year else '', pages.group(1) if pages else '', '|'.join(kw[:7])]
     return isbns, '\t'.join(row)
 
-def main(outdir):
-    best = {}; n = bad = 0; buf = b''; inp = sys.stdin.buffer
+def records(url):
+    p = subprocess.Popen(['curl', '-fsSL', '--retry', '3', url], stdout=subprocess.PIPE); buf = b''
     while True:
-        chunk = inp.read(1 << 22)
+        chunk = p.stdout.read(1 << 22)
         if not chunk: break
         *recs, buf = (buf + chunk).split(b'\x1d')
-        for r in recs:
-            r = r.lstrip(b'\r\n')
+        for r in recs: yield r.lstrip(b'\r\n')
+    if p.wait(): sys.exit('Download abgebrochen: ' + url)
+
+def where(f):   # Reihe und Verlag, für die Listen
+    return ' | '.join(tidy(v) for tag, codes in (('490', 'a'), ('830', 'a'), ('710', 'a'), ('260', 'b'), ('264', 'b')) for x in f.get(tag, []) for c in codes for v in x.get(c, []))
+
+def main(outdir):
+    best = {}; lists = {k: {} for k in LISTS}; clubs = collections.Counter(); info = []
+    for src, url in enumerate(SOURCES):
+        n = bad = 0; new = {}
+        for r in records(url):
             n += 1
-            try: isbns, row = entry(fields_of(r))
+            club = b'Klub' in r or b'klub' in r
+            if src and not club and b'\x1fa83' not in r and b'\x1fa978' not in r and b'\x1fa979' not in r: continue
+            try: f = fields_of(r); isbns, row = entry(f)
             except Exception: bad += 1; continue
+            if not row: continue
+            if club:
+                w = where(f)
+                for k in set(re.findall(r'Klub[^|/;:]{3,40}', w)): clubs[k.strip(' .,')] += 1
+                for k, rx in LISTS.items():
+                    if rx.search(w):
+                        c = row.split('\t')
+                        for i in isbns or ['']:
+                            key = i or (c[0].lower(), c[4])
+                            if key not in lists[k] or (len(row) > len(lists[k][key][1]) and not src): lists[k][key] = (i, row)
             for i in isbns:
-                old = best.get(i)
-                if old is None or len(row) > len(old): best[i] = row
-        if n % 200 < len(recs) and n // 200000 != (n - len(recs)) // 200000: print(n, len(best), file=sys.stderr, flush=True)
+                if src and (i in best or not i.startswith(('97883', '97983'))): continue
+                if i not in new or len(row) > len(new[i]): new[i] = row
+        best.update(new)
+        info.append(f'{url}: Datensätze {n}, unlesbar {bad}, neue ISBN {len(new)}')
+        print(info[-1], flush=True)
+        if n < 500000 or bad > n * 0.02: sys.exit('Ergebnis unplausibel, wird nicht übernommen')
     os.makedirs(outdir, exist_ok=True)
     shards = [[] for _ in range(SHARDS)]
     for i in sorted(best): shards[int(i[:12]) % SHARDS].append(i + '\t' + best[i])
     size = 0
-    for k, rows in enumerate(shards):
-        s = '\n'.join(rows) + '\n'; size += len(s.encode())
-        with open(os.path.join(outdir, f'{k}.txt'), 'w', encoding='utf-8') as fh: fh.write(s)
-    info = f'Datensätze {n}, unlesbar {bad}, ISBN {len(best)}, davon polnisch {sum(i.startswith("97883") for i in best)}, MB {size / 1e6:.1f}'
-    print(info); open(os.path.join(outdir, 'info.txt'), 'w').write(info + '\n')
-    if len(best) < 300000 or bad > n * 0.02: sys.exit('Ergebnis unplausibel, wird nicht übernommen')
+    def write(name, rows):
+        s = '\n'.join(rows) + '\n'
+        with open(os.path.join(outdir, name), 'w', encoding='utf-8') as fh: fh.write(s)
+        return len(s.encode())
+    for k, rows in enumerate(shards): size += write(f'{k}.txt', rows)
+    for k, d in lists.items():
+        write(f'liste-{k}.txt', [i + '\t' + row for i, row in sorted(d.values(), key=lambda x: (x[1].lower(), x[0]))]); info.append(f'Liste {k}: {len(d)}')
+    info.append(f'ISBN {len(best)}, davon polnisch {sum(i.startswith("97883") for i in best)}, MB {size / 1e6:.1f}')
+    info.append('Klubs: ' + '; '.join(f'{k} {v}' for k, v in clubs.most_common(60)))
+    print('\n'.join(info)); write('info.txt', info)
+    if size > 600e6: sys.exit('Zu groß für die Webseite')
 
 if __name__ == '__main__': main(sys.argv[1])
