@@ -8,7 +8,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="app-version" content="2026-12-23a">
+<meta name="app-version" content="2026-12-23b">
 <title>Bücherregal</title>
 <style>
 :root{--paper:#f5f0e6;--card:#fffdf8;--ink:#2a241f;--muted:#7a6f63;--line:#e4dccd;--accent:#2f5d50;--accent2:#e3ece6;--danger:#a4442f;--warn:#8a5a10;--r:14px;
@@ -274,7 +274,7 @@ form.isbn{display:flex;gap:8px;margin-top:12px}
 
 <dialog id="sheet"><div class="sheet-inner"><div class="grab"></div><div id="sheet-body"></div></div></dialog>
 <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
-<input type="file" id="lib-file" hidden>
+<input type="file" id="lib-file" multiple hidden>
 <div id="chooser" class="chooser" hidden>
   <div class="chooser-card">
     <svg viewBox="0 0 24 24" width="56" height="56" style="margin:0 auto;color:#2f5d50" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h4v16H4zM10 4h4v16h-4zM15.5 5l3.4-.9 3.6 14.6-3.4.9z"/></svg>
@@ -1367,7 +1367,17 @@ function bind() {
   $('#ch-open').addEventListener('click', pickLibraryFile);
   $('#ch-new').addEventListener('click', async () => { if (await saveLibrary(true)) hideChooser(); });
   $('#ch-later').addEventListener('click', hideChooser);
-  $('#lib-file').addEventListener('change', async e => { const f = e.target.files[0]; if (!f) return; if (await openLibraryFile(f)) hideChooser(); });
+  $('#lib-file').addEventListener('change', async e => {
+    const fs = [...e.target.files].sort((a, b) => a.lastModified - b.lastModified); if (!fs.length) return;
+    if (fs.length === 1) { if (await openLibraryFile(fs[0])) hideChooser(); return; }
+    let ok = 0, news = 0; const who = new Set(), conf = new Set(); let baseDirty = false;
+    for (const f of fs) { const r = await openLibraryFile(f, true); if (r && r.ok) { ok++; news += r.news; r.who.forEach(w => who.add(w)); r.conflicts.forEach(c => conf.add(c)); baseDirty = baseDirty || r.baseDirty; } }
+    if (!ok) return;
+    hideChooser();
+    if (fileMeta) { fileMeta.name = cleanFileName(fs[fs.length - 1].name); fileMeta.baseDirty = baseDirty || ok > 1; await DB.setMeta('file', fileMeta); renderStatus(); renderFilePanel(); }
+    toast(`${ok} Dateien zusammengeführt · ${news} neue Änderungen${who.size ? ' von ' + [...who].join(', ') : ''}`, 5000);
+    setTimeout(() => alert(`${ok} Dateien zusammengeführt – nichts ist verloren gegangen.\n\nTipp: Jetzt einmal „Sichern“. Die neue Datei enthält dann alles, und du kannst die älteren Kopien im iCloud-Ordner löschen.` + (conf.size ? `\n\n${conf.size} Buch/Bücher wurden auf zwei Geräten gleichzeitig geändert – es gilt jeweils die neuere Änderung.` : '')), 300);
+  });
   window.addEventListener('beforeunload', e => { if (pendingCount > 0) { e.preventDefault(); e.returnValue = ''; } });
   $('#imp-btn').addEventListener('click', () => { $('#imp-file').value = ''; $('#imp-file').click(); });
   $('#imp-file').addEventListener('change', async e => {
@@ -1446,7 +1456,7 @@ const fmtTime = iso => { try { return new Date(iso).toLocaleString('de-DE', {day
 const daysSince = iso => iso ? (Date.now() - Date.parse(iso)) / 864e5 : Infinity;
 const needsSave = () => pendingCount > 0 || !fileMeta || !!fileMeta.baseDirty;
 function pickLibraryFile() { const i = $('#lib-file'); i.value = ''; i.click(); }
-async function openLibraryFile(file) {
+async function openLibraryFile(file, quiet) {
   let j;
   try { j = JSON.parse(await readFileText(file)); } catch (e) { toast('Die Datei lässt sich nicht lesen – beschädigt oder lädt iCloud sie noch?', 6000); return false; }
   if (!j || j.app !== FILE_APP) { toast('Das ist keine Bücherregal-Datei.', 5000); return false; }
@@ -1485,6 +1495,7 @@ async function openLibraryFile(file) {
   if (Array.isArray(st.cfg.locations) && st.cfg.locations.length) settings.locations = st.cfg.locations;
   saveSettings(); afterChange(); renderSettings();
   const who = [...new Set(newRemote.map(e => e.user).filter(u => u && u !== settings.me))];
+  if (quiet) return {ok: true, news: newRemote.length, who, conflicts: [...conflicts], baseDirty};
   let msg = newRemote.length ? `${newRemote.length} neue Änderungen${who.length ? ' von ' + who.join(', ') : ''} übernommen` : 'Bibliothek geöffnet – alles aktuell';
   if (pendingCount || baseDirty) msg += ` · ${pendingCount || 'einige'} eigene noch sichern`;
   toast(msg, 5000);
@@ -1532,7 +1543,7 @@ function renderFilePanel() {
     Zuletzt gesichert: ${fileMeta.savedAt ? fmtTime(fileMeta.savedAt) : '–'}${fileMeta.fileSavedBy ? ` · Datei zuletzt von ${esc(fileMeta.fileSavedBy)}` : ''}<br>
     <b>${needsSave() ? (pendingCount ? (pendingCount === 1 ? '1 Änderung' : pendingCount + ' Änderungen') + ' noch nicht gesichert' : 'Noch nicht gesichert') : '✓ Alles gesichert'}</b></div>
     <div class="row" style="margin-top:10px"><button class="btn" type="button" data-file="save">Sichern</button><button class="btn sec" type="button" data-file="open">Bibliothek öffnen …</button></div>
-    <p class="muted small" style="margin-top:8px">Sichern auf iPhone/iPad: im Teilen-Menü „In Dateien sichern“ → geteilten Ordner wählen → „Ersetzen“.</p>`;
+    <p class="muted small" style="margin-top:8px">Sichern auf iPhone/iPad: im Teilen-Menü „In Dateien sichern“ → geteilten Ordner. Legt iOS dabei eine Kopie an (<i>bibliothek 2.json</i> …), ist das kein Problem: Beim Öffnen einfach <b>alle</b> Bibliotheks-Dateien im Ordner auswählen – die App führt sie zusammen. Danach einmal sichern und die älteren Kopien löschen.</p>`;
 }
 function showChooser() {
   $('#ch-me').innerHTML = ownerNames().map(n => `<option ${n === settings.me ? 'selected' : ''}>${esc(n)}</option>`).join('');
