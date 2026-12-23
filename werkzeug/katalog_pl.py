@@ -137,7 +137,7 @@ def main(outdir):
         return len(s.encode())
     for k, rows in enumerate(shards): size += write(f'{k}.txt', rows)
     for k, d in lists.items():
-        write(f'liste-{k}.txt', [i + '\t' + row for i, row in sorted(d.values(), key=lambda x: (x[1].lower(), x[0]))]); info.append(f'Liste {k}: {len(d)}')
+        write(f'liste-{k}.txt', [i + '\t' + row for i, row in sorted(((i, best.get(i, row)) for i, row in d.values()), key=lambda x: (x[1].lower(), x[0]))]); info.append(f'Liste {k}: {len(d)}')
     info.append(f'ISBN {len(best)}, davon polnisch {sum(i.startswith("97883") for i in best)}, MB {size / 1e6:.1f}')
     info.append('Klubs: ' + '; '.join(f'{k} {v}' for k, v in clubs.most_common(60)))
     print('\n'.join(info)); write('info.txt', info)
