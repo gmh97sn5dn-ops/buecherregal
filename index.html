@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2026-12-23f">
+<meta name="app-version" content="2026-12-23g">
 <title>Bücherregal</title>
 <style>
 :root{color-scheme:light dark;--paper:#faf7f1;--card:#ffffff;--field:#ffffff;--ink:#1b1713;--muted:#574e45;--line:#c9bdaa;--accent:#1d5444;--on:#ffffff;--accent2:#d3e6dd;--danger:#96290f;--dangerbg:#fbe1d9;--warn:#5f3b00;--warnbg:#fdedc6;--warnline:#dcb964;--star:#b06a00;--hdr:rgba(250,247,241,.95);--r:14px;
@@ -646,7 +646,7 @@ async function srcPl(isbn) {
   if (!PL_SHARDS.has(k)) { if (PL_SHARDS.size > 40) PL_SHARDS.clear(); const p = fetchText('pl/' + k + '.txt', 15000); PL_SHARDS.set(k, p); p.catch(() => PL_SHARDS.delete(k)); }
   const line = (await PL_SHARDS.get(k)).split('\n').find(l => l.startsWith(isbn + '\t')); if (!line) return null;
   const [, title, series, authors, publisher, year, pages, kw] = line.split('\t');
-  return {title, series, authors, publisher, year, pages, genre: genrePl(kw)};
+  return {title, series: series.replace(/\s+\/\s.*$/, ''), authors, publisher: publisher.replace(/^\[?["„”]|["„”]\]?$/g, ''), year, pages, genre: genrePl(kw)};
 }
 function isbn10(i13) {
   if (!/^978\d{10}$/.test(i13)) return '';
