@@ -1,0 +1,31 @@
+name: Polnischen Katalog bauen
+# Läuft nur, wenn das Bauskript geändert wird oder jemand ihn unter „Actions“ von Hand startet.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['werkzeug/katalog_pl.py']
+permissions:
+  contents: write
+concurrency: katalog-pl
+jobs:
+  bauen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Katalog laden und umwandeln
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf pl
+          curl -fsSL --retry 3 https://data.bn.org.pl/db/institutions/bibs-ksiazka.marc | python3 werkzeug/katalog_pl.py pl
+      - name: Speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pl
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Polnischer Katalog (Biblioteka Narodowa, CC0)"
+          git pull -q --rebase
+          git push -q
