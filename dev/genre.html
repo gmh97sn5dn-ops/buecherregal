@@ -1,0 +1,6 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><title>Genre-Test</title></head><body><pre id="o" style="font:11px monospace;white-space:pre-wrap"></pre><script>
+const I='9783257229530 9783442715732 9783551551672 9783608967418 9783462050660 9783785721247 9783770136339 9783446201316 9783833803123 9783426192054 9783404176847 9783608939842 9783499632327 9783570585689 9783836961776'.split(' '),o=document.getElementById('o');
+(async()=>{for(const i of I){try{const r=await fetch('https://services.dnb.de/sru/dnb?version=1.1&operation=searchRetrieve&query=num%3D'+i+'&recordSchema=MARC21-xml&maximumRecords=3');const d=new DOMParser().parseFromString(await r.text(),'application/xml');
+for(const x of d.getElementsByTagNameNS('*','record')){const f=[...x.children].filter(e=>e.localName==='datafield');if(!f.length)continue;const g=t=>f.filter(e=>e.getAttribute('tag')===t).map(e=>[...e.children].filter(s=>!'02'.includes(s.getAttribute('code'))).map(s=>s.getAttribute('code')+'='+s.textContent).join('|')).join(' ;; ');
+o.textContent+=i+' 245:'+g('245').slice(0,120)+'\n  082:'+g('082')+' 084:'+g('084')+'\n  655:'+g('655')+'\n  653:'+g('653').slice(0,420)+'\n  689:'+g('689').slice(0,200)+'\n';}}catch(e){o.textContent+=i+e+'\n'}}document.title='fertig'})();
+</script></body></html>
