@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://obv-at-obvsg.alma.exlibrisgroup.com https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2026-12-23m">
+<meta name="app-version" content="2026-12-23n">
 <title>Bücherregal</title>
 <style>
 :root{color-scheme:light dark;--paper:#faf7f1;--card:#ffffff;--field:#ffffff;--ink:#1b1713;--muted:#574e45;--line:#c9bdaa;--accent:#1d5444;--on:#ffffff;--accent2:#d3e6dd;--danger:#96290f;--dangerbg:#fbe1d9;--warn:#5f3b00;--warnbg:#fdedc6;--warnline:#dcb964;--star:#b06a00;--hdr:rgba(250,247,241,.95);--r:14px;
@@ -1381,7 +1381,7 @@ function renderSeries() {
   const html = g => `<details class="sgroup" data-k="${esc(g.k)}" ${open.has(g.k) ? 'open' : ''}><summary><b>${esc(g.name)}</b><div class="muted small">${g.items.length === 1 ? '1 Buch' : g.items.length + ' Bücher'}${g.miss.length ? ` · es ${g.miss.length === 1 ? 'fehlt' : 'fehlen'} Band ${range(g.miss)}` : g.nos > 1 && !g.pub ? ` · lückenlos bis Band ${g.nos}` : ''}</div></summary>
     ${[...g.items.map(i => ({n: i.no || 999, h: `<button type="button" class="vol" data-vid="${esc(i.b.id)}"><span class="no">${i.no || '·'}</span><span>${esc(i.b.title)}<span class="muted small" style="display:block">${esc([i.b.owner, i.b.location].filter(Boolean).join(' · '))}</span></span></button>`})), ...g.miss.slice(0, 40).map(n => ({n, h: `<div class="vol miss"><span class="no">${n}</span><span style="flex:1">fehlt</span>${wishes.some(w => w.title === g.name + ', Band ' + n) ? '<span class="small">auf der Wunschliste</span>' : `<button type="button" class="btn ghost sm" data-vwish="${n}" data-name="${esc(g.name)}">Wünschen</button>`}</div>`}))].sort((a, b) => a.n - b.n).map(x => x.h).join('')}
     <button type="button" class="btn ghost sm" data-shide="${esc(g.k)}" style="margin:6px 0 12px">Das ist keine Reihe</button></details>`;
-  el.innerHTML = `${todo || seriesRun ? `<div class="card" style="padding:12px 14px;margin-bottom:12px"><div class="muted small">${todo === 1 ? 'Bei 1 Buch' : 'Bei ' + todo + ' Büchern'} ist noch nicht nachgesehen, ob es zu einer Reihe gehört.</div><div class="row" style="margin-top:8px"><button type="button" class="btn sec sm" data-srun>${seriesRun ? 'Anhalten' : 'Reihen suchen'}</button><span class="muted small" id="series-msg">${esc(seriesMsg)}</span></div></div>` : seriesMsg ? `<p class="muted small">${esc(seriesMsg)}</p>` : ''}
+  el.innerHTML = `${todo || seriesRun ? `<div class="card" style="padding:12px 14px;margin-bottom:12px"><div class="muted small">${todo === 1 ? '1 Buch ist' : todo + ' Bücher sind'} noch nicht auf Reihen geprüft.</div><div class="row" style="margin-top:8px"><button type="button" class="btn sec sm" data-srun>${seriesRun ? 'Anhalten' : 'Reihen suchen'}</button><span class="muted small" id="series-msg">${esc(seriesMsg)}</span></div></div>` : seriesMsg ? `<p class="muted small">${esc(seriesMsg)}</p>` : ''}
     ${real.length ? real.map(html).join('') : '<p class="muted">Noch keine Reihen erkannt.</p>'}
     ${pub.length ? `<details class="sgroup" data-k="*pub" ${open.has('*pub') ? 'open' : ''}><summary><b>Verlagsreihen und Sammlungen</b><div class="muted small">${pub.length} – hier zählt die App keine Lücken</div></summary>${pub.map(html).join('')}</details>` : ''}
     <p class="muted small" style="margin-top:14px">Lücken erkennt die App nur bis zum höchsten Band, den ihr habt. Stimmt etwas nicht: Buch antippen und bei „Reihe“ z. B. „Harry Potter, Band 3“ eintragen.</p>
@@ -1389,14 +1389,14 @@ function renderSeries() {
 }
 async function runSeries() {
   if (seriesRun) { seriesRun = false; return; }
-  seriesRun = true; const todo = seriesTodo().map(b => b.id), done = new Set(lsGet(SCHECK, [])); let i = 0, found = 0, fails = 0, batch = [];
+  seriesRun = true; const todo = seriesTodo().map(b => b.id), done = new Set(lsGet(SCHECK, [])); let i = 0, found = 0, fails = 0, batch = []; const again = [];
   const say = t => { seriesMsg = t; const m = $('#series-msg'); if (m) m.textContent = t; };
   const flush = async () => { const x = batch; batch = []; lsSet(SCHECK, [...done]); const l = x.map(([id, series]) => { const c = books.find(b => b.id === id); return c && !c.series && {...c, series}; }).filter(Boolean); if (l.length) await saveMany(l); };
   renderReading();
-  const work = async () => { while (seriesRun && i < todo.length) {
-    const b = books.find(x => x.id === todo[i++]); if (!b || b.series) continue; let r = null;
+  const work = async () => { while (seriesRun && (i < todo.length || again.length)) {
+    const id = again.length ? again.pop() : todo[i++], b = books.find(x => x.id === id); if (!b || b.series) continue; let r = null;
     try { if (plIsbn(b.isbn)) r = await srcPl(b.isbn); else { r = await srcDnb(b.isbn); await sleep(300); } fails = 0; done.add(b.isbn); }
-    catch (e) { if (++fails >= 5) { seriesRun = false; say('Der Katalog antwortet gerade nicht. Später weitermachen.'); return; } i--; await sleep(8000); continue; }
+    catch (e) { if (++fails >= 5) { seriesRun = false; say('Der Katalog antwortet gerade nicht. Später weitermachen.'); return; } again.push(id); await sleep(8000); continue; }
     if (r && r.series) { batch.push([b.id, r.series]); found++; } if (batch.length >= 20) await flush();
     say(`${i} / ${todo.length} · ${found} gefunden`);
   } };
