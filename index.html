@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2026-12-23e">
+<meta name="app-version" content="2026-12-23f">
 <title>Bücherregal</title>
 <style>
 :root{color-scheme:light dark;--paper:#faf7f1;--card:#ffffff;--field:#ffffff;--ink:#1b1713;--muted:#574e45;--line:#c9bdaa;--accent:#1d5444;--on:#ffffff;--accent2:#d3e6dd;--danger:#96290f;--dangerbg:#fbe1d9;--warn:#5f3b00;--warnbg:#fdedc6;--warnline:#dcb964;--star:#b06a00;--hdr:rgba(250,247,241,.95);--r:14px;
@@ -262,7 +262,7 @@ dialog:focus{outline:0}
     <input type="file" id="imp-file" accept=".csv,.txt,.json,text/csv,application/json" hidden>
 
     <h2>Genres ergänzen</h2>
-    <p class="muted">Übernimmt das Genre aus Sanjas Liste und schlägt die übrigen Bücher per ISBN in der Deutschen Nationalbibliothek nach. Korrigiert dabei auch Titel, bei denen nur der Name der Reihe steht. App dabei offen lassen.</p>
+    <p class="muted">Übernimmt das Genre aus Sanjas Liste und schlägt die übrigen Bücher per ISBN in der deutschen und der polnischen Nationalbibliothek nach. Korrigiert dabei auch Titel, bei denen nur der Name der Reihe steht. App dabei offen lassen.</p>
     <div class="row"><button class="btn ghost" id="genre-run" type="button">Genres ergänzen</button><span id="genre-status" class="muted"></span></div>
 
     <h2>Fehlende Daten nachladen</h2>
@@ -290,7 +290,7 @@ dialog:focus{outline:0}
     <p class="muted"><b>iPhone:</b> in Safari auf Teilen → „Zum Home-Bildschirm“.<br><b>Android:</b> in Chrome Menü ⋮ → „Zum Startbildschirm hinzufügen“.<br>Pro Gerät immer über dasselbe Icon öffnen – dort liegt die Arbeitskopie.</p>
 
     <div style="margin-top:28px"><button class="linkbtn" id="admin-toggle" type="button">Admin-Modus</button></div>
-    <p class="muted small" style="margin-top:12px">Buchdaten: Deutsche Nationalbibliothek, K10plus, Google Books, Open Library. Barcode-Erkennung: ZXing.</p>
+    <p class="muted small" style="margin-top:12px">Buchdaten: Deutsche Nationalbibliothek, Biblioteka Narodowa (Polen), K10plus, Google Books, Open Library. Barcode-Erkennung: ZXing.</p>
   </section>
 </main>
 
@@ -421,6 +421,29 @@ function genreOf(text, codes = []) {
     if ((kind === 'f' && !fic) || (kind === 'n' && fic)) continue;
     if ((n === 'Roman' || n === 'Sachbuch') && hit.length) continue;
     if (re.test(text) || (code && codes.some(code))) hit.push(n);
+  }
+  return hit.slice(0, 2).join(', ');
+}
+// Schlagworte der polnischen Nationalbibliothek -> Genres der App
+const GENRES_PL = [
+  ['Kinder & Jugend', /dziec|młodzież|baśń|baśni|bajk/i, 'a'], ['Krimi & Thriller', /krymina|thriller|sensac|szpieg/i, 'a'],
+  ['Fantasy & Science-Fiction', /fantas|science.?fiction|horror/i, 'a'], ['Historischer Roman', /powieść histor/i, 'a'],
+  ['Comic & Manga', /komiks(?!y i książki obraz)|manga/i, 'a'], ['Humor & Satire', /humor|satyr|felieton|anegdot/i, 'a'],
+  ['Lyrik & Theater', /poezja|wiersz|fraszk|liryk|dramat|poemat/i, 'a'], ['Erzählungen', /opowiadani|nowel/i, 'a'],
+  ['Biografie', /biogra|pamiętnik|wspomnie|dziennik/i, 'a'],
+  ['Kochen & Genuss', /kuchar|kulinar|gastronom/i, 'n'], ['Reise', /przewodnik (tur|po)|przewodnik$|podróż|turyst/i, 'n'],
+  ['Kunst & Kultur', /album|sztuk|architekt|muzyk|fotogra|film|wystaw|teatr/i, 'n'], ['Sport & Hobby', /sport|hobby|rękodzie|gry i zabaw/i, 'n'],
+  ['Gesundheit & Ratgeber', /poradnik|medycyn|psycholog|zdrow/i, 'n'], ['Philosophie & Religion', /religi|teolog|filozof|modlit|biblia|kazani|katechiz/i, 'n'],
+  ['Geschichte', /histori|archeolog/i, 'n'], ['Politik & Gesellschaft', /polity|socjolog|społecz|gospodar|ekonom|prawo|zarządz|wojskow|etnolog/i, 'n'],
+  ['Natur & Wissenschaft', /przyrod|biolog|technik|inżynier|informatyk|matemat|fizyk|chemi|rolnic|ogrod|zoolog|botani|astronom|geogr|środowisk|zwierzęt/i, 'n'],
+  ['Sprache & Lernen', /słownik|podręcznik|językozn|dydaktycz|edukac|rozmówki/i, 'n'],
+  ['Roman', /powieś|proza|romans|saga/i, 'a'], ['Sachbuch', /nauk|opracow|reporta|literatura faktu|monogra|esej|publicyst|informacyj|encyklop|popularne|literaturozn/i, 'n']
+];
+function genrePl(text) {
+  const kw = String(text || '').split('|'), fic = /powieś|opowiad|nowel|proza/i.test(text), hit = [];
+  for (const [n, re, kind] of GENRES_PL) {
+    if ((kind === 'n' && fic) || ((n === 'Roman' || n === 'Sachbuch') && hit.length)) continue;
+    if (kw.some(k => re.test(k.trim()))) hit.push(n);
   }
   return hit.slice(0, 2).join(', ');
 }
@@ -616,6 +639,15 @@ async function srcDnb(isbn) {
 async function srcK10(isbn) {
   return parseMarc(await fetchText('https://sru.k10plus.de/opac-de-627?version=1.1&operation=searchRetrieve&query=pica.isb%3D' + isbn + '&maximumRecords=5&recordSchema=marcxml'));
 }
+// Polnische Nationalbibliothek: liegt als eigenes Verzeichnis neben der App (pl/0…4095.txt, siehe werkzeug/katalog_pl.py)
+const plIsbn = i => /^(97883|97983)/.test(i), PL_SHARDS = new Map();
+async function srcPl(isbn) {
+  const k = +isbn.slice(0, 12) % 4096;
+  if (!PL_SHARDS.has(k)) { if (PL_SHARDS.size > 40) PL_SHARDS.clear(); const p = fetchText('pl/' + k + '.txt', 15000); PL_SHARDS.set(k, p); p.catch(() => PL_SHARDS.delete(k)); }
+  const line = (await PL_SHARDS.get(k)).split('\n').find(l => l.startsWith(isbn + '\t')); if (!line) return null;
+  const [, title, series, authors, publisher, year, pages, kw] = line.split('\t');
+  return {title, series, authors, publisher, year, pages, genre: genrePl(kw)};
+}
 function isbn10(i13) {
   if (!/^978\d{10}$/.test(i13)) return '';
   const b = i13.slice(3, 12); let s = 0; for (let i = 0; i < 9; i++) s += +b[i] * (10 - i);
@@ -627,13 +659,13 @@ function probeImage(url, ms = 6000) {
 }
 let lastLookupLog = '';
 async function lookup(isbn) {
-  const names = ['DNB', 'Google', 'K10plus', 'OpenLibrary'];
+  const names = ['DNB', 'Google', 'K10plus', 'OpenLibrary', 'Polen'], order = plIsbn(isbn) ? [4, 0, 1, 2, 3] : [0, 1, 2, 3, 4];
   const olCover = 'https://covers.openlibrary.org/b/isbn/' + isbn + '-M.jpg?default=false';
   const i10 = isbn10(isbn); const amzCover = i10 ? 'https://images-na.ssl-images-amazon.com/images/P/' + i10 + '.03.L.jpg' : '';
-  const [res, olOk, amzOk] = await Promise.all([Promise.allSettled([srcDnb(isbn), srcGoogle(isbn), srcK10(isbn), srcOpenLibrary(isbn)]), probeImage(olCover), amzCover ? probeImage(amzCover) : false]);
+  const [res, olOk, amzOk] = await Promise.all([Promise.allSettled([srcDnb(isbn), srcGoogle(isbn), srcK10(isbn), srcOpenLibrary(isbn), srcPl(isbn)]), probeImage(olCover), amzCover ? probeImage(amzCover) : false]);
   lastLookupLog = res.map((r, i) => names[i] + ': ' + (r.status === 'rejected' ? 'Fehler ' + ((r.reason && (r.reason.message || r.reason.name)) || '') : (r.value ? 'ok' : 'nichts'))).join(' · ');
   const out = {title:'', series:'', authors:'', publisher:'', year:'', pages:'', cover:'', genre:''};
-  for (const r of res) if (r.status === 'fulfilled' && r.value) for (const k in out) if (!out[k] && r.value[k]) out[k] = String(r.value[k]);
+  for (const r of order.map(i => res[i])) if (r.status === 'fulfilled' && r.value) for (const k in out) if (!out[k] && r.value[k]) out[k] = String(r.value[k]);
   if (!out.cover && olOk) out.cover = olCover;
   if (!out.cover && amzOk) out.cover = amzCover;
   out.title = out.title.replace(/\s*\((German|English) Edition\)\s*$/i, '');
@@ -939,11 +971,11 @@ async function runGenres() {
   genreRun = true; btn.textContent = 'Anhalten'; let set = 0, fixed = 0;
   const fromNote = books.filter(b => !b.genre).map(b => ({...b, genre: genreFromNote(b.note)})).filter(b => b.genre);
   if (fromNote.length) { st.textContent = 'Übernehme aus der Liste …'; await saveMany(fromNote); set += fromNote.length; }
-  const KEY = 'buecherregal.genreNone.v1', none = new Set(lsGet(KEY, [])), todo = books.filter(b => !b.genre && b.isbn && !none.has(b.isbn)).map(b => b.id); let i = 0, batch = [];
+  const KEY = 'buecherregal.genreNone.v2', none = new Set(lsGet(KEY, [])), todo = books.filter(b => !b.genre && b.isbn && !none.has(b.isbn)).map(b => b.id); let i = 0, batch = [];
   const flush = async () => { const x = batch; batch = []; if (x.length) await saveMany(x.map(({id, ch}) => { const cur = books.find(b => b.id === id); return cur && {...cur, ...ch}; }).filter(Boolean)); };
   const work = async () => { while (genreRun && i < todo.length) {
     const id = todo[i++], b = books.find(x => x.id === id); if (!b) continue; let r = null, net = true;
-    try { r = await srcDnb(b.isbn); if (!r || !r.genre) { const k = await srcK10(b.isbn); if (k && k.genre) r = {...k, ...r, genre: k.genre}; } } catch (e) { net = false; }
+    try { if (plIsbn(b.isbn)) r = await srcPl(b.isbn); if (!r) r = await srcDnb(b.isbn); if (!r || !r.genre) { const k = await srcK10(b.isbn); if (k && k.genre) r = {...k, ...r, genre: k.genre}; } } catch (e) { net = false; }
     const ch = {}; if (r && r.genre) { ch.genre = r.genre; set++; } else if (net) none.add(b.isbn);
     if (r && r.series) { if (!b.series) ch.series = r.series; if (nrm(b.title) && nrm(r.series).startsWith(nrm(b.title)) && nrm(b.title) !== nrm(r.title)) { ch.title = r.title; fixed++; } }
     if (Object.keys(ch).length) batch.push({id, ch}); if (batch.length >= 20) await flush();
