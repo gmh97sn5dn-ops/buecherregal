@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://obv-at-obvsg.alma.exlibrisgroup.com https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2026-12-23l">
+<meta name="app-version" content="2026-12-23m">
 <title>Bücherregal</title>
 <style>
 :root{color-scheme:light dark;--paper:#faf7f1;--card:#ffffff;--field:#ffffff;--ink:#1b1713;--muted:#574e45;--line:#c9bdaa;--accent:#1d5444;--on:#ffffff;--accent2:#d3e6dd;--danger:#96290f;--dangerbg:#fbe1d9;--warn:#5f3b00;--warnbg:#fdedc6;--warnline:#dcb964;--star:#b06a00;--hdr:rgba(250,247,241,.95);--r:14px;
@@ -1350,9 +1350,22 @@ function seriesOf(b) {
   m = String(b.title || '').match(/^(.+?)(?:\s[–-]\s|[.,:]?\s)(?:Band|Bd|Teil|Tom|T|Cz|Część|Vol)\b\.?\s*(\d{1,2})$/i);
   return m ? {name: m[1].trim(), no: +m[2], fromTitle: true} : null;
 }
+// gleicher Autor und gleicher Titelanfang („Harry Potter und …“), falls der Katalog keine Reihe nennt
+function titleSeries() {
+  const m = new Map(), out = new Map();
+  for (const b of books) {
+    if (seriesOf(b) || !b.authors) continue;
+    const w = String(b.title || '').replace(/^(der|die|das|ein|eine|the|a)\s+/i, '').split(/\s+/), k2 = nrm(w[1] || '');
+    if (w.length < 3 || w[0].length < 3 || k2.length < 3 || STOPW.has(k2) || STOPW.has(nrm(w[0]))) continue;
+    const k = nrm(lastName(b.authors)) + '|' + nrm(w[0]) + ' ' + k2; if (!m.has(k)) m.set(k, {name: (w[0] + ' ' + w[1]).replace(/[\s:,.–-]+$/, ''), l: []}); m.get(k).l.push(b);
+  }
+  const known = new Set(books.map(seriesOf).filter(Boolean).map(x => nrm(x.name)));
+  for (const g of m.values()) if (new Set(g.l.map(b => mainTitle(b.title))).size > 1 || known.has(nrm(g.name))) g.l.forEach(b => out.set(b.id, {name: g.name, no: 0}));
+  return out;
+}
 function seriesGroups() {
-  const m = new Map();
-  for (const b of books) { const x = seriesOf(b); if (!x) continue; const k = nrm(x.name).replace(/\b(die|der|das|the|reihe|serie|saga|zyklus|trilogie|cykl)\b/g, '').replace(/\s+/g, ' ').trim() || nrm(x.name) || x.name; if (!m.has(k)) m.set(k, {k, name: x.name, items: []}); m.get(k).items.push({b, no: x.no}); }
+  const m = new Map(), byTitle = titleSeries();
+  for (const b of books) { const x = seriesOf(b) || byTitle.get(b.id); if (!x) continue; const k = nrm(x.name).replace(/\b(die|der|das|the|reihe|serie|saga|zyklus|trilogie|cykl)\b/g, '').replace(/\s+/g, ' ').trim() || nrm(x.name) || x.name; if (!m.has(k)) m.set(k, {k, name: x.name, items: []}); m.get(k).items.push({b, no: x.no}); }
   return [...m.values()].map(g => {
     const nos = new Set(g.items.map(i => i.no).filter(Boolean)), max = Math.max(0, ...nos), au = new Set(g.items.map(i => nrm(lastName(i.b.authors))).filter(Boolean));
     g.items.sort((a, b) => (a.no || 999) - (b.no || 999) || coll.compare(a.b.title, b.b.title));
