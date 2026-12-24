@@ -16,6 +16,7 @@ Reines HTML, CSS und JavaScript ohne Bauschritt. Die Dateien in `js/` teilen sic
 | `daten.js` | Speicher im Browser, Änderungsprotokoll, Wunschliste |
 | `katalog.js` | ISBN prüfen, Buchdaten und Cover suchen |
 | `bibliothek.js` | Bücherliste, Suche, Filter |
+| `auswahl.js` | Mehrere Bücher auswählen und auf einmal ändern |
 | `buch.js` | Buch bearbeiten, Foto, gleiche Bücher zusammenführen |
 | `scannen.js` | Kamera, Scan-Ergebnis, „Haben wir das schon?“ |
 | `nummern.js` | Nummern schnell tippen, Reihe abhaken |

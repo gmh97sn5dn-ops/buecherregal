@@ -293,6 +293,10 @@ async function fulfilWishes(list) {
     );
 }
 async function deleteBook(id) {
+  await removeBook(id);
+  afterChange();
+}
+async function removeBook(id) {
   if (!books.some(b => b.id === id)) return;
   await withLock(async () => {
     const en = makeEntry('del', 'book', id);
@@ -303,7 +307,6 @@ async function deleteBook(id) {
     pendingCount++;
     books = books.filter(b => b.id !== id);
   });
-  afterChange();
 }
 async function recordCfg(key, value) {
   if (!DB.db) return;

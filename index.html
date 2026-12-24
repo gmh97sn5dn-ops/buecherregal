@@ -10,9 +10,9 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://obv-at-obvsg.alma.exlibrisgroup.com https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2.1.1">
+<meta name="app-version" content="2.2">
 <title>Bücherregal</title>
-<link rel="stylesheet" href="app.css?v=2.1.1">
+<link rel="stylesheet" href="app.css?v=2.2">
 </head>
 <body>
 <header><div class="hwrap"><h1>Bücherregal</h1><span class="hright"><button id="savepill" class="savepill" type="button" hidden></button><span class="sub" id="count"></span></span></div>
@@ -30,7 +30,8 @@
   <!-- BIBLIOTHEK -->
   <section id="view-lib">
     <div class="chips wrap" id="activef" hidden></div>
-    <div class="muted small" id="resultcount" style="margin:0 0 10px"></div>
+    <div class="libhead"><span class="muted small" id="resultcount"></span><button class="chip sm" id="pick-start" type="button" hidden>Auswählen</button></div>
+    <div class="pickhead" id="pickhead" hidden><b id="pick-n" aria-live="polite"></b><button class="chip sm" id="pick-all" type="button"></button><button class="chip sm" id="pick-cancel" type="button">Abbrechen</button></div>
     <div id="grid" class="grid"></div>
     <div id="grid-more" style="height:1px" hidden></div>
   </section>
@@ -90,6 +91,10 @@
     <h2>Ich bin</h2>
     <p class="muted">Deine Änderungen werden unter diesem Namen festgehalten. Gelesen, Leseliste und Sterne beziehen sich darauf.</p>
     <select id="me" class="t"></select>
+
+    <h2>Ansicht der Bibliothek</h2>
+    <p class="muted">Gilt nur auf diesem Gerät, jeder kann es für sich einstellen.</p>
+    <div class="seg wide" id="view-mode" role="group" aria-label="Ansicht der Bibliothek"><button type="button" data-view="grid">Kacheln</button><button type="button" data-view="list">Liste</button></div>
 
     <h2>Stand sichern (Backup)</h2>
     <p class="muted">Ein eingefrorener Stand mit Datum, unabhängig von der Familiendatei: eine JSON mit allem (inkl. Fotos) und eine CSV, die jedes Programm öffnet. Am besten in „Dateien“ in einem eigenen Backup-Ordner ablegen.</p>
@@ -158,10 +163,19 @@
   <button data-tab="settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einstellungen</button>
 </nav>
 
+<nav class="tabbar" id="pickbar" aria-label="Ausgewählte Bücher" hidden>
+  <button type="button" data-bulk="edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>Bearbeiten</button>
+  <button type="button" data-bulk="read"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5"/></svg>Gelesen</button>
+  <button type="button" data-bulk="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h12v16l-6-4.5L6 20z"/></svg>Auf Liste</button>
+  <button type="button" data-bulk="move"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 6l6 6-6 6"/></svg>Verschieben</button>
+  <button type="button" data-bulk="delete" class="admin-only"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13"/></svg>Löschen</button>
+</nav>
+
 <dialog id="sheet"><div class="sheet-inner"><div class="grab"></div><div id="sheet-body"></div></div></dialog>
 <dialog id="pick" aria-labelledby="pick-title"><div class="sheet-inner"><div class="grab"></div><div id="pick-body"></div></div></dialog>
 <dialog id="quick" aria-labelledby="quick-title"><div class="sheet-inner"><div class="grab"></div><div id="quick-body"></div></div></dialog>
 <dialog id="series" aria-labelledby="series-title"><div class="sheet-inner"><div class="grab"></div><div id="series-body"></div></div></dialog>
+<dialog id="bulk" aria-labelledby="bulk-title"><div class="sheet-inner"><div class="grab"></div><div id="bulk-body"></div></div></dialog>
 <dialog id="finish"><div class="sheet-inner"><div class="grab"></div><div id="finish-body"></div></div></dialog>
 <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
 <input type="file" id="lib-file" multiple hidden>
@@ -200,18 +214,19 @@
   <button class="btn" id="gr-close" type="button">Fertig</button>
 </div></div>
 <div id="toast"></div>
-<script src="js/basis.js?v=2.1.1"></script>
-<script src="js/genre.js?v=2.1.1"></script>
-<script src="js/daten.js?v=2.1.1"></script>
-<script src="js/katalog.js?v=2.1.1"></script>
-<script src="js/bibliothek.js?v=2.1.1"></script>
-<script src="js/buch.js?v=2.1.1"></script>
-<script src="js/scannen.js?v=2.1.1"></script>
-<script src="js/nummern.js?v=2.1.1"></script>
-<script src="js/listen.js?v=2.1.1"></script>
-<script src="js/pflege.js?v=2.1.1"></script>
-<script src="js/austausch.js?v=2.1.1"></script>
-<script src="js/abgleich.js?v=2.1.1"></script>
-<script src="js/app.js?v=2.1.1"></script>
+<script src="js/basis.js?v=2.2"></script>
+<script src="js/genre.js?v=2.2"></script>
+<script src="js/daten.js?v=2.2"></script>
+<script src="js/katalog.js?v=2.2"></script>
+<script src="js/bibliothek.js?v=2.2"></script>
+<script src="js/auswahl.js?v=2.2"></script>
+<script src="js/buch.js?v=2.2"></script>
+<script src="js/scannen.js?v=2.2"></script>
+<script src="js/nummern.js?v=2.2"></script>
+<script src="js/listen.js?v=2.2"></script>
+<script src="js/pflege.js?v=2.2"></script>
+<script src="js/austausch.js?v=2.2"></script>
+<script src="js/abgleich.js?v=2.2"></script>
+<script src="js/app.js?v=2.2"></script>
 </body>
 </html>

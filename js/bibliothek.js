@@ -158,9 +158,23 @@ function ownerNames() {
 const GRID_STEP = 120;
 let gridList = [],
   gridShown = GRID_STEP;
+const asList = () => picked.on || settings.view === 'list';
+const rowInfo = b =>
+  `<span class="info"><span class="btitle">${esc(b.title || 'Ohne Titel')}</span><span class="bauthor">${esc([b.authors, b.series].filter(Boolean).join(' · '))}</span><span class="bauthor">${esc([b.owner, b.location].filter(Boolean).join(' · '))}</span></span>`;
+const rowMarks = b =>
+  [b.lentTo && 'verliehen', mine(b, 'readingBy') && '📖', mine(b, 'wantBy') && '🔖', rating(b) && '★' + rating(b), readByMe(b) && '✓']
+    .filter(Boolean)
+    .join(' ');
+const bookRow = b =>
+  `<div class="list-row brow" data-id="${esc(b.id)}">${coverHtml(b, false)}${rowInfo(b)}<span class="muted small marks">${rowMarks(b)}</span></div>`;
 const gridCard = b =>
-  `<div class="book" data-id="${esc(b.id)}">${coverHtml(b)}<div class="btitle">${esc(b.title || 'Ohne Titel')}</div><div class="bauthor">${esc(b.authors)}</div></div>`;
+  picked.on
+    ? pickCard(b)
+    : asList()
+      ? bookRow(b)
+      : `<div class="book" data-id="${esc(b.id)}">${coverHtml(b)}<div class="btitle">${esc(b.title || 'Ohne Titel')}</div><div class="bauthor">${esc(b.authors)}</div></div>`;
 function fillGrid() {
+  $('#grid').className = asList() ? '' : 'grid';
   $('#grid').innerHTML = gridList.slice(0, gridShown).map(gridCard).join('');
   $('#grid-more').hidden = gridShown >= gridList.length;
 }
@@ -251,10 +265,12 @@ function renderLib() {
   } else {
     gridList = list;
     fillGrid();
+    renderPickBar();
     return renderStatus();
   }
   gridList = [];
   $('#grid-more').hidden = true;
+  renderPickBar();
   renderStatus();
 }
 function renderRecent() {

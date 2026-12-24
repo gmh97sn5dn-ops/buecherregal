@@ -1,6 +1,16 @@
 'use strict';
 /* ---------- Einstellungen ---------- */
+function renderViewMode() {
+  $('#view-mode')
+    .querySelectorAll('button')
+    .forEach(b => {
+      const on = b.dataset.view === (settings.view || 'grid');
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on);
+    });
+}
 function renderSettings() {
+  renderViewMode();
   $('#owners-edit').innerHTML = settings.owners
     .map(
       (o, i) => `<div class="owner-edit">
@@ -134,7 +144,12 @@ function bind() {
     const b = bookById(c.dataset.id);
     if (b) openSheet(b, false);
   };
-  $('#grid').addEventListener('click', openFromList);
+  $('#grid').addEventListener('click', e => {
+    const row = picked.on && e.target.closest('[data-id]');
+    if (row) togglePicked(row);
+    else openFromList(e);
+  });
+  bindBulk();
   $('#rtabs').addEventListener('click', e => {
     const b = e.target.closest('[data-rt]');
     if (b) {
@@ -393,6 +408,14 @@ function bind() {
     if (settings.locations.includes(n)) return toast('Gibt es schon');
     ensureLocation(n);
     renderSettings();
+  });
+  $('#view-mode').addEventListener('click', e => {
+    const b = e.target.closest('[data-view]');
+    if (!b) return;
+    settings.view = b.dataset.view;
+    saveSettings();
+    renderViewMode();
+    renderLib();
   });
   $('#backup-btn').addEventListener('click', exportBackup);
   $('#backup-remind').addEventListener('change', e => {

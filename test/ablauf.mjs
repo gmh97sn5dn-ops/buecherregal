@@ -96,9 +96,9 @@ if (OLD)
     });
     const before = await p.evaluate(async () => ({ books: await DB.all(), log: (await DB.all('log')).length, wishes, settings, pendingCount }));
     server.root = APP;
-    await p.goto(server.url + '?v=2.1.1');
+    await p.goto(server.url + '?v=2.2');
     await p.waitForFunction(() => DB.db && books.length);
-    assert.equal(await p.textContent('#app-version'), 'Version 2.1.1');
+    assert.equal(await p.textContent('#app-version'), 'Version 2.2');
     const after = await p.evaluate(async () => ({ books: await DB.all(), log: (await DB.all('log')).length, wishes, settings, pendingCount }));
     assert.equal(before.books.length, 1999);
     assert.equal(before.pendingCount, 1);
@@ -383,6 +383,81 @@ await test('Suche, Filter „nicht“, lange Liste, Abbrechen mit Rückfrage', a
   await p.waitForFunction(() => !dlg.open);
   assert.equal(asked, 2);
   assert.equal(await p.evaluate(() => bookById('b5').note), '');
+});
+
+await test('Auswahl: mehrere Bücher auf einmal ändern und rückgängig machen', async () => {
+  const g = setup(300),
+    { page: p } = await dev(g);
+  await p.evaluate(() => saveBook({ ...bookById('b1'), series: 'Alt, Band 7' }));
+  const before = await allBooks(p);
+  await p.click('#owner-filter [data-f=Sanja]');
+  await p.click('#pick-start');
+  assert.equal(await p.isDisabled('[data-bulk=edit]'), true);
+  await p.click('#pick-all');
+  assert.equal(await p.textContent('#pick-n'), '75 ausgewählt');
+  await p.locator('.prow').first().click();
+  await p.fill('#q', 'Buch 0001');
+  assert.equal(await p.textContent('#pick-n'), '74 ausgewählt (73 gerade ausgeblendet)');
+  await p.click('[data-bulk=edit]');
+  await p.click('[data-bfield=series]');
+  await p.fill('#bulk [name=series]', 'Klub Disneya');
+  await p.click('[data-bfield=location]');
+  assert.equal(await p.inputValue('#bulk [name=series]'), 'Klub Disneya');
+  await p.click('[data-bloc=Dachboden]');
+  await p.click('#bulk-go');
+  await p.waitForSelector('#bulk-undo');
+  let l = await allBooks(p),
+    hit = l.filter(b => b.series.startsWith('Klub Disneya') && b.location === 'Dachboden');
+  assert.equal(hit.length, 74);
+  assert.ok(hit.every(b => b.owner === 'Sanja'));
+  assert.equal(pick(l, 'b1').series, 'Klub Disneya, Band 7');
+  await sync(p);
+  await p.click('#bulk-undo');
+  await p.waitForFunction(() => !bulk.open);
+  const plain = x => sorted(x).map(({ updated, ...b }) => b);
+  assert.deepEqual(plain(await allBooks(p)), plain(before));
+  await p.click('[data-bulk=read]');
+  await p.click('[data-bwho=Klara]');
+  await p.click('#bulk-go');
+  await p.click('#bulk [data-close]');
+  await p.click('[data-bulk=list]');
+  await p.click('#bulk-go');
+  await p.waitForSelector('#bulk-undo');
+  await p.click('#bulk [data-close]');
+  await p.click('[data-bulk=move]');
+  await p.click('[data-bloc="-"]');
+  await p.click('#bulk-go');
+  await p.click('#bulk-end');
+  l = await allBooks(p);
+  assert.deepEqual([pick(l, 'b1').readBy, pick(l, 'b1').wantBy, pick(l, 'b1').location, l.filter(b => b.wantBy).length], ['Klara', 'Marcel', '', 74]);
+  assert.equal(await p.isVisible('#pickbar'), false);
+  await p.evaluate(() => setAdmin(true));
+  await p.click('#pick-start');
+  await p.locator('.prow').first().click();
+  await p.click('[data-bulk=delete]');
+  await p.waitForFunction(() => books.length === 299);
+  await p.click('#bulk-undo');
+  await p.waitForFunction(() => books.length === 300);
+  await sync(p);
+  const other = await dev(g, { me: 'Sanja' });
+  assert.deepEqual(plain(await allBooks(other.page)), plain(await allBooks(p)));
+});
+
+await test('Ansicht: Liste oder Kacheln, nur auf diesem Gerät', async () => {
+  const { page: p } = await dev(setup(30));
+  await p.click('[data-tab=settings]');
+  await p.click('[data-view=list]');
+  await p.click('[data-tab=lib]');
+  assert.equal(await p.locator('.brow').count(), 30);
+  await p.reload();
+  await p.waitForSelector('.brow');
+  await p.locator('.brow').first().click();
+  assert.equal(await p.evaluate(() => dlg.open), true);
+  await p.evaluate(() => dlg.close());
+  await p.click('[data-tab=settings]');
+  await p.click('[data-view=grid]');
+  await p.click('[data-tab=lib]');
+  assert.equal(await p.locator('.book').count(), 30);
 });
 
 await test('Backup exportieren, importieren, Notlösung als Datei', async () => {

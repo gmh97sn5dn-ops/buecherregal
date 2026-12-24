@@ -1346,3 +1346,54 @@ dialog:focus {
 .sgroup .miss {
   color: var(--muted);
 }
+.libhead,
+.pickhead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+.libhead .chip,
+.pickhead b {
+  margin-left: auto;
+}
+.pickhead b {
+  margin: 0 auto 0 0;
+}
+.pickhead {
+  position: sticky;
+  top: var(--hdrh, 0);
+  z-index: 4;
+  background: var(--paper);
+  padding: 8px 0;
+}
+body.picking .tabbar:not(#pickbar) {
+  display: none;
+}
+#pickbar button {
+  color: var(--accent);
+  font-weight: 600;
+}
+#pickbar button:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+}
+.prow .info > span,
+.brow .info > span {
+  display: block;
+  margin: 0;
+}
+.brow .marks {
+  flex: none;
+}
+.prow .info .btitle,
+.brow .info .btitle {
+  -webkit-line-clamp: 1;
+  display: -webkit-box;
+}
+#bulk .sheet-inner {
+  padding-bottom: 0;
+}
+#bulk .row {
+  padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
