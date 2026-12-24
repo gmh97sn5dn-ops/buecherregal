@@ -80,11 +80,12 @@ async function quickAdd(isbn) {
   q.title = q.b.title;
   q.year = q.b.year;
   if (q.b.title) q.alts = (await loadSeries().catch(() => [])).filter(r => r.isbn === isbn && !sameTitle(r.title, q.b.title));
-  const d = findMatches(q.b)[0];
+  const have = findMatches(q.b),
+    d = have.find(x => x.isbn === isbn) || have[0];
   if (!q.b.title) q.st = 'none';
   else if (d) {
     q.st = 'dup';
-    q.where = [d.owner, d.location].filter(Boolean).join(', ');
+    q.where = [d.owner, d.location].filter(Boolean).join(', ') + (d.isbn && d.isbn !== isbn ? ` (gleicher Titel, aber ISBN ${d.isbn})` : '');
   } else {
     q.b = await saveBook(q.b);
     q.st = 'ok';
