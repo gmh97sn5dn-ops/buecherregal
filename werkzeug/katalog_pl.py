@@ -2,12 +2,14 @@
 ein ISBN-Verzeichnis für die App: 4096 kleine Textdateien pl/<nr>.txt, nr = (ISBN ohne Prüfziffer) % 4096.
 Zeile: ISBN, Titel, Reihe, Autoren, Verlag, Jahr, Seiten, Schlagworte (mit Tabulator getrennt).
 Quellen: zuerst der Bestand der Nationalbibliothek (hat Vorrang), dann der gemeinsame Katalog der
-polnischen Bibliotheken (nur polnische ISBN, füllt Lücken wie Buchklub-Ausgaben).
+polnischen Bibliotheken (nur polnische ISBN, füllt Lücken wie Buchklub-Ausgaben). Von ihm wird die
+Gesamtdatei gelesen: Viele Buchklub-Ausgaben haben dort keine Materialart und fehlen deshalb in
+bibs-ksiazka.marc. Alles, was laut Satzkopf kein Text ist (Filme, Hörbücher, Noten …), wird übersprungen.
 Dazu Reihen-Listen zum Abhaken: pl/liste-<name>.txt, gleiche Zeilen, ISBN darf leer sein.
 Aufruf: python3 katalog_pl.py pl"""
 import collections, os, re, subprocess, sys
 
-SOURCES = ['https://data.bn.org.pl/db/institutions/bibs-ksiazka.marc', 'https://data.bn.org.pl/db/networks/bibs-ksiazka.marc']
+SOURCES = ['https://data.bn.org.pl/db/institutions/bibs-ksiazka.marc', 'https://data.bn.org.pl/db/networks/bibs-all.marc']
 LISTS = {'disney-klub': re.compile(r'klub\w* książ\w* disney', re.I)}
 
 SHARDS = 4096
@@ -74,6 +76,7 @@ def entry(f):
     else: title = main
     if not series and f.get('490'):
         s = f['490'][0]; series = ', '.join(x for x in (nodot(first(s, 'a')), tidy(first(s, 'v'))) if x)
+    title = re.sub(r'^klub książek disneya\W+(?=\w)', '', title, flags=re.I)
     if not title: return [], ''
     who = [person(x) for x in f.get('100', [])] + [person(x) for x in f.get('700', []) if re.search(r'autor|\baut\b', ' '.join(x.get('e', []) + x.get('4', [])), re.I)]
     who = list(dict.fromkeys(x for x in who if x))[:4]
@@ -97,8 +100,8 @@ def records(url):
         for r in recs: yield r.lstrip(b'\r\n')
     if p.wait(): sys.exit('Download abgebrochen: ' + url)
 
-def where(f):   # Reihe und Verlag, für die Listen
-    return ' | '.join(tidy(v) for tag, codes in (('490', 'a'), ('830', 'a'), ('710', 'a'), ('260', 'b'), ('264', 'b')) for x in f.get(tag, []) for c in codes for v in x.get(c, []))
+def where(f):   # Reihe, Verlag und Titel, für die Listen
+    return ' | '.join(tidy(v) for tag, codes in (('245', 'a'), ('490', 'a'), ('830', 'a'), ('710', 'a'), ('260', 'b'), ('264', 'b')) for x in f.get(tag, []) for c in codes for v in x.get(c, []))
 
 def main(outdir):
     best = {}; lists = {k: {} for k in LISTS}; clubs = collections.Counter(); info = []
@@ -106,7 +109,8 @@ def main(outdir):
         n = bad = 0; new = {}
         for r in records(url):
             n += 1
-            club = b'Klub' in r or b'klub' in r
+            if src and r[6:7] != b'a': continue   # Satzart: a = Text
+            club = b'Klub' in r or b'klub' in r or b'KLUB' in r
             if src and not club and b'\x1fa83' not in r and b'\x1fa978' not in r and b'\x1fa979' not in r: continue
             try: f = fields_of(r); isbns, row = entry(f)
             except Exception: bad += 1; continue
