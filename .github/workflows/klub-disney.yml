@@ -22,5 +22,5 @@ jobs:
           git add pl
           git diff --cached --quiet && exit 0
           git commit -q -m "Disney-Klub ergänzt (Biblioteka Narodowa, CC0)"
-          git pull -q --rebase
-          git push -q
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && exit 0; sleep 10; done
+          exit 1

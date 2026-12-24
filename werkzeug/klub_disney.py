@@ -4,7 +4,7 @@ Schnittstelle (data.bn.org.pl, CC0) findet sie trotzdem. Abgefragt werden nur de
 denn manche Klubbücher stehen nur unter dem Verlag. Dessen übrige Bücher kommen in den Katalog zum Scannen.
 Vorhandene Einträge bleiben unverändert.
 Aufruf: python3 klub_disney.py pl   (nach katalog_pl.py)"""
-import os, re, sys, time, urllib.parse, urllib.request
+import difflib, os, re, sys, time, urllib.parse, urllib.request
 from katalog_pl import LISTS, SHARDS, entry, fields_of, where
 
 NAMES = ['Klub Książek Disneya', 'Klub Książki Disneya', 'Egmont']
@@ -32,8 +32,11 @@ def write(path, rows):
 def words(t):
     return {w[:5] for w in plain(t).split() if len(w) > 2 and w not in SMALL}
 
+def alike(a, b):   # Tippfehler wie „Aryskotraci“
+    return difflib.SequenceMatcher(None, plain(a), plain(b)).ratio() > .8
+
 def differs(t, others):   # ganz anderer Titel, nicht nur andere Schreibweise
-    return bool(words(t)) and all(not words(t) & words(o) for o in others)
+    return bool(words(t)) and all(not words(t) & words(o) and not alike(t, o) for o in others)
 
 def plain(t):
     return re.sub(r'\W+', ' ', t.lower()).strip()
