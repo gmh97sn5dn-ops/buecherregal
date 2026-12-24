@@ -1,5 +1,5 @@
 name: Disney-Klub ergänzen
-# Fragt nur die Klubbücher ab (wenige MB). Läuft, wenn das Skript geändert wird, oder von Hand unter „Actions“.
+# Fragt nur die Klubbücher und den Verlag Egmont ab (einige zehn MB). Läuft, wenn das Skript geändert wird, oder von Hand unter „Actions“.
 on:
   workflow_dispatch:
   push:

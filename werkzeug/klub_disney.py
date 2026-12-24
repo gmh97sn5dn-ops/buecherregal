@@ -1,17 +1,18 @@
 """Ergänzt pl/ um die Bücher des Disney-Buchklubs, die im großen Bücher-Download fehlen.
 Viele davon haben im gemeinsamen Katalog der polnischen Bibliotheken keine Materialart. Die offene
-Schnittstelle (data.bn.org.pl, CC0) findet sie trotzdem; abgefragt werden nur die Klubbücher, wenige MB.
+Schnittstelle (data.bn.org.pl, CC0) findet sie trotzdem. Abgefragt werden nur der Klub und sein Verlag Egmont,
+denn manche Klubbücher stehen nur unter dem Verlag. Dessen übrige Bücher kommen in den Katalog zum Scannen.
 Vorhandene Einträge bleiben unverändert.
 Aufruf: python3 klub_disney.py pl   (nach katalog_pl.py)"""
 import os, re, sys, time, urllib.parse, urllib.request
 from katalog_pl import LISTS, SHARDS, entry, fields_of, where
 
-NAMES = ['Klub Książek Disneya', 'Klub Książki Disneya']
+NAMES = ['Klub Książek Disneya', 'Klub Książki Disneya', 'Egmont']
 PAGE = 100
 
 def fetch(name):
     since = 0
-    for _ in range(50):
+    for _ in range(400):
         q = urllib.parse.urlencode({'publisher': name, 'limit': PAGE, 'sinceId': since})
         with urllib.request.urlopen('https://data.bn.org.pl/api/networks/bibs.marc?' + q, timeout=60) as r:
             recs = [x.lstrip(b'\r\n') for x in r.read().split(b'\x1d') if x.strip()]
@@ -32,15 +33,18 @@ def plain(t):
 
 def main(outdir):
     path = os.path.join(outdir, 'liste-disney-klub.txt')
-    old = read(path); found = {}; bare = {}
+    old = read(path); found = {}; bare = {}; every = {}
     for name in NAMES:
         for r in fetch(name):
             if r[6:7] != b'a': continue   # Satzart: a = Text, keine Filme oder Tonträger
             f = fields_of(r)
-            if not LISTS['disney-klub'].search(where(f)): continue
             isbns, row = entry(f)
             if not row: continue
             row = re.sub(r'^klub książ\w* disneya\W+(?=\w)', '', row, flags=re.I)
+            title, rest = row.split('\t', 1); row = title.split(' ; ')[0] + '\t' + rest
+            for i in isbns:
+                if i.startswith('97883') and len(row) > len(every.get(i, '')): every[i] = row
+            if not LISTS['disney-klub'].search(where(f)): continue
             for i in isbns:
                 if len(row) > len(found.get(i, '')): found[i] = row
             c = row.split('\t')
@@ -56,7 +60,7 @@ def main(outdir):
     rows = old + [i + '\t' + r for i, r in add.items()] + ['\t' + r for r in extra.values()]
     write(path, sorted(rows, key=lambda l: (l.split('\t')[1].lower(), l)))
     shards = 0
-    for i, row in found.items():   # auch der normale Scan soll sie finden
+    for i, row in {**every, **found}.items():   # auch der normale Scan soll sie finden
         p = os.path.join(outdir, f'{int(i[:12]) % SHARDS}.txt'); lines = read(p)
         if not any(l.startswith(i + '\t') for l in lines): write(p, sorted(lines + [i + '\t' + row])); shards += 1
     print(f'Liste: {len(old)} → {len(rows)}, davon ohne ISBN neu {len(extra)}; {shards} ISBN im Katalog ergänzt')
