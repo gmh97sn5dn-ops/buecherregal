@@ -1,0 +1,26 @@
+name: Disney-Klub ergänzen
+# Fragt nur die Klubbücher ab (wenige MB). Läuft, wenn das Skript geändert wird, oder von Hand unter „Actions“.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['werkzeug/klub_disney.py']
+permissions:
+  contents: write
+concurrency: katalog-pl
+jobs:
+  ergaenzen:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 werkzeug/klub_disney.py pl
+      - name: Speichern
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add pl
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Disney-Klub ergänzt (Biblioteka Narodowa, CC0)"
+          git pull -q --rebase
+          git push -q
