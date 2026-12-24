@@ -96,9 +96,9 @@ if (OLD)
     });
     const before = await p.evaluate(async () => ({ books: await DB.all(), log: (await DB.all('log')).length, wishes, settings, pendingCount }));
     server.root = APP;
-    await p.goto(server.url + '?v=2.0');
+    await p.goto(server.url + '?v=2.1');
     await p.waitForFunction(() => DB.db && books.length);
-    assert.equal(await p.textContent('#app-version'), 'Version 2.0');
+    assert.equal(await p.textContent('#app-version'), 'Version 2.1');
     const after = await p.evaluate(async () => ({ books: await DB.all(), log: (await DB.all('log')).length, wishes, settings, pendingCount }));
     assert.equal(before.books.length, 1999);
     assert.equal(before.pendingCount, 1);
@@ -258,11 +258,38 @@ await test('Falsche ISBN, schnelle Eingabe und Reihe abhaken', async () => {
   await p.click('#quick .btn[data-close]');
   await p.click('#series-open');
   await p.waitForSelector('.srow');
-  assert.equal(await p.locator('.srow').count(), 151);
+  const rows = (await fs.readFile(path.join(APP, 'pl/liste-disney-klub.txt'), 'utf8')).trim().split('\n').length;
+  assert.equal(await p.locator('.srow').count(), rows);
   await p.locator('.srow:not([disabled])').nth(0).click();
   await p.locator('.srow:not([disabled])').nth(3).click();
   await p.click('#series-add');
   await p.waitForFunction(() => books.length === 24);
+});
+
+await test('Nummer zweimal vergeben: richtigen Titel wählen', async () => {
+  const { page: p } = await dev(setup(20));
+  await p.route('**/liste-disney-klub.txt', async r => {
+    const res = await r.fetch(),
+      text = (await res.text()).replace(/^9788323709152\tGdzie.*\n/m, '');
+    await r.fulfill({ response: res, body: text + '9788323709152\tGdzie jest Nemo – piknik z rekinem\t\t\tEgmont Polska\t2005\t\t\n' });
+  });
+  await p.click('[data-tab=scan]');
+  await p.click('#quick-open');
+  await p.type('#quick-in', '0915');
+  await p.waitForSelector('.qitem .ok');
+  assert.match(await p.textContent('.qitem b'), /Król Lew II/);
+  await p.click('[data-q=alt]');
+  await p.waitForFunction(() => books.length === 21 && books.some(b => /Nemo/.test(b.title)) && !books.some(b => /Lew/.test(b.title)));
+  await p.waitForTimeout(1600);
+  await p.type('#quick-in', '0915');
+  await p.waitForFunction(() => qItems.length === 2 && qItems[0].st === 'dup');
+  await p.click('.qitem:first-child [data-q=other]');
+  assert.equal(await p.inputValue('#sheet [name=title]'), '');
+  await p.evaluate(() => dlg.close());
+  await p.evaluate(() => openSeries());
+  await p.waitForSelector('.srow');
+  const state = async t => p.locator('.srow', { hasText: t }).first().isDisabled();
+  assert.deepEqual([await state('piknik z rekinem'), await state('Król Lew II')], [true, false]);
 });
 
 await test('Haben wir das schon? Wunschliste und Reihen', async () => {

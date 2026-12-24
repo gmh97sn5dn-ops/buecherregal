@@ -59,10 +59,15 @@ function renderQuickList() {
   el.innerHTML = qItems
     .map(
       q => `<div class="qitem"><span class="m ${q.st === 'ok' ? 'ok' : ''}">${{ load: '…', ok: '✓', dup: '=', none: '?' }[q.st]}</span><div><b>${esc(q.st === 'none' ? 'Nicht gefunden' : q.title || q.isbn)}</b><div class="muted small">${esc([q.st === 'dup' ? 'schon da: ' + q.where : '', q.year, q.isbn].filter(Boolean).join(' · '))}</div>
-    ${q.st === 'load' ? '' : `<div class="row" style="margin-top:6px">${q.st === 'ok' ? `<button type="button" class="btn ghost sm" data-q="undo" data-id="${q.n}">Rückgängig</button><button type="button" class="btn ghost sm" data-q="edit" data-id="${q.n}">Bearbeiten</button>` : q.st === 'dup' ? `<button type="button" class="btn ghost sm" data-q="again" data-id="${q.n}">Zweites Exemplar hinzufügen</button>` : `<button type="button" class="btn sec sm" data-q="hand" data-id="${q.n}">Titel selbst eintragen</button>`}</div>`}</div></div>`
+    ${q.st === 'load' ? '' : `<div class="row" style="margin-top:6px">${q.st === 'ok' ? `<button type="button" class="btn ghost sm" data-q="undo" data-id="${q.n}">Rückgängig</button><button type="button" class="btn ghost sm" data-q="edit" data-id="${q.n}">Bearbeiten</button>${altHtml(q)}` : q.st === 'dup' ? `<button type="button" class="btn ghost sm" data-q="again" data-id="${q.n}">Zweites Exemplar hinzufügen</button>${altHtml(q)}<button type="button" class="btn ghost sm" data-q="other" data-id="${q.n}">Anderer Titel</button>` : `<button type="button" class="btn sec sm" data-q="hand" data-id="${q.n}">Titel selbst eintragen</button>`}</div>`}</div></div>`
     )
     .join('');
 }
+// Der Klub hat manche Nummern zweimal vergeben: die anderen Titel zur Auswahl anbieten
+const altHtml = q =>
+  (q.alts || [])
+    .map((r, i) => `<button type="button" class="btn sec sm" data-q="alt" data-alt="${i}" data-id="${q.n}">Es ist „${esc(r.title)}“</button>`)
+    .join('');
 async function quickAdd(isbn) {
   const q = { n: ++qSeq, isbn, st: 'load', b: { ...blankBook(), isbn } };
   qItems.unshift(q);
@@ -74,6 +79,7 @@ async function quickAdd(isbn) {
   if (info) Object.assign(q.b, info);
   q.title = q.b.title;
   q.year = q.b.year;
+  if (q.b.title) q.alts = (await loadSeries().catch(() => [])).filter(r => r.isbn === isbn && !sameTitle(r.title, q.b.title));
   const d = findMatches(q.b)[0];
   if (!q.b.title) q.st = 'none';
   else if (d) {
@@ -148,13 +154,26 @@ $('#quick').addEventListener('click', async e => {
     qItems = qItems.filter(x => x !== q);
     renderQuickList();
     renderRecent();
+  } else if (a.dataset.q === 'alt') {
+    const r = q.alts[a.dataset.alt],
+      neu = { ...blankBook(), ...rowToBook(r) },
+      wrong = q.st === 'ok' ? q.b : null;
+    const have = books.find(b => b.isbn === r.isbn && sameTitle(b.title, r.title));
+    if (have && !confirm(`„${have.title}“ habt ihr schon (${[have.owner, have.location].filter(Boolean).join(', ')}). Zweites Exemplar hinzufügen?`))
+      return;
+    q.b = await saveBook(neu);
+    if (wrong) await deleteBook(wrong.id);
+    Object.assign(q, { st: 'ok', title: r.title, year: r.year, alts: [] });
+    renderQuickList();
+    renderRecent();
   } else if (a.dataset.q === 'again') {
     q.b = await saveBook(q.b);
     q.st = 'ok';
     renderQuickList();
     renderRecent();
   } else {
-    const isNew = a.dataset.q === 'hand';
+    const isNew = a.dataset.q !== 'edit';
+    if (a.dataset.q === 'other') q.b = { ...blankBook(), isbn: q.isbn };
     qItems = qItems.filter(x => x !== q);
     $('#quick').close();
     openSheet(isNew ? q.b : bookById(q.b.id) || q.b, isNew);
@@ -165,7 +184,13 @@ const SERIES = { file: 'pl/liste-disney-klub.txt', name: 'Klub Książek Disneya
 let sRows = null,
   sSel = new Set(),
   sQ = '';
-const sOwned = r => books.find(b => (r.isbn && b.isbn === r.isbn) || (!r.isbn && nrm(b.title) === nrm(r.title) && nrm(b.series).includes('disney')));
+const shared = r => sRows.some(x => x !== r && x.isbn === r.isbn); // dieselbe ISBN für zwei verschiedene Bücher
+const sOwned = r =>
+  books.find(
+    b =>
+      (r.isbn && b.isbn === r.isbn && (!shared(r) || sameTitle(b.title, r.title))) ||
+      (!r.isbn && nrm(b.title) === nrm(r.title) && nrm(b.series).includes('disney'))
+  );
 function renderSeriesRows() {
   const q = nrm(sQ),
     list = sRows.filter(r => !q || nrm(r.title + ' ' + r.year + ' ' + r.isbn).includes(q));
@@ -186,30 +211,47 @@ function renderSeriesFoot() {
   $('#series-for').textContent = settings.currentOwner + (settings.currentLocation ? ' · ' + settings.currentLocation : '');
   $('#series-preset').innerHTML = presetHtml();
 }
+function rowToBook(r) {
+  const g = splitNames(genrePl(r.kw)).filter(x => x !== SERIES.genre && x !== 'Roman' && x !== 'Sachbuch');
+  return {
+    isbn: r.isbn,
+    title: r.title,
+    series: r.series || SERIES.name,
+    authors: r.authors,
+    publisher: r.publisher,
+    year: r.year,
+    pages: r.pages,
+    genre: joinNames([SERIES.genre, ...g].slice(0, 2))
+  };
+}
+async function loadSeries() {
+  if (!sRows)
+    sRows = (await fetchText(SERIES.file, 15000))
+      .split('\n')
+      .filter(Boolean)
+      .map((l, i) => {
+        const [isbn, title, series, authors, publisher, year, pages, kw] = l.split('\t');
+        return {
+          k: 'r' + i,
+          isbn,
+          title,
+          series,
+          authors,
+          publisher: publisher.replace(/^\[?["„”]|["„”]?\]?$/g, ''),
+          year,
+          pages,
+          kw
+        };
+      })
+      .sort((a, b) => a.title.localeCompare(b.title, 'pl') || a.year.localeCompare(b.year));
+  return sRows;
+}
 async function openSeries() {
   const el = $('#series-body');
   el.innerHTML = `<h2 id="series-title" style="margin:0">${SERIES.name}</h2><p class="muted">Liste wird geladen …</p>`;
   openTool($('#series'));
   try {
-    if (!sRows)
-      sRows = (await fetchText(SERIES.file, 15000))
-        .split('\n')
-        .filter(Boolean)
-        .map((l, i) => {
-          const [isbn, title, series, authors, publisher, year, pages, kw] = l.split('\t');
-          return {
-            k: isbn || 'x' + title + year,
-            isbn,
-            title,
-            series,
-            authors,
-            publisher: publisher.replace(/^\[?["„”]|["„”]?\]?$/g, ''),
-            year,
-            pages,
-            kw
-          };
-        })
-        .sort((a, b) => a.title.localeCompare(b.title, 'pl') || a.year.localeCompare(b.year));
+    await loadSeries();
   } catch (e) {
     el.innerHTML = `<h2 id="series-title" style="margin:0">${SERIES.name}</h2><p>Die Liste konnte nicht geladen werden. Bitte später noch einmal versuchen.</p><button type="button" class="btn sec" data-close>Schließen</button>`;
     return;
@@ -245,24 +287,7 @@ $('#series').addEventListener('click', async e => {
   }
   if (!e.target.closest('#series-add')) return;
   e.target.closest('#series-add').disabled = true;
-  const saved = await saveMany(
-    sRows
-      .filter(r => sSel.has(r.k) && !sOwned(r))
-      .map(r => {
-        const g = splitNames(genrePl(r.kw));
-        return {
-          ...blankBook(),
-          isbn: r.isbn,
-          title: r.title,
-          series: r.series || SERIES.name,
-          authors: r.authors,
-          publisher: r.publisher,
-          year: r.year,
-          pages: r.pages,
-          genre: joinNames([SERIES.genre, ...g.filter(x => x !== SERIES.genre && x !== 'Roman' && x !== 'Sachbuch')].slice(0, 2))
-        };
-      })
-  );
+  const saved = await saveMany(sRows.filter(r => sSel.has(r.k) && !sOwned(r)).map(r => ({ ...blankBook(), ...rowToBook(r) })));
   sSel = new Set();
   $('#series').close();
   toast(saved.length === 1 ? '1 Buch hinzugefügt' : saved.length + ' Bücher hinzugefügt');
