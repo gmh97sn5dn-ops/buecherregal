@@ -56,19 +56,15 @@ const personalText = (b, f) =>
     .filter(x => x[1])
     .map(x => x[0] + ': ' + x[1])
     .join(' | ');
-function toCsv(list) {
+function csvText(rows) {
   const q = v => {
     v = String(v ?? '');
     return /[;"\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
   };
-  return (
-    '\ufeff' +
-    [
-      CSV_COLS.map(c => c[1]).join(';'),
-      ...list.map(b => CSV_COLS.map(c => q(c[0][0] === '*' ? personalText(b, c[0].slice(1)) : b[c[0]])).join(';'))
-    ].join('\r\n')
-  );
+  return '\ufeff' + rows.map(r => r.map(q).join(';')).join('\r\n');
 }
+const toCsv = list =>
+  csvText([CSV_COLS.map(c => c[1]), ...list.map(b => CSV_COLS.map(c => (c[0][0] === '*' ? personalText(b, c[0].slice(1)) : b[c[0]])))]);
 function parseCsv(text) {
   text = text.replace(/^\ufeff/, '');
   const first = text.split(/\r?\n/)[0] || '';
@@ -395,13 +391,13 @@ function renderStatus() {
   if (!cloud) {
     pill.className = 'savepill';
     pill.textContent = 'Nicht verbunden';
-  } else if (['auth', 'perm', 'missing', 'version', 'empty'].includes(cs)) {
+  } else if (['auth', 'perm', 'missing', 'version', 'public', 'empty'].includes(cs)) {
     pill.className = 'savepill';
     pill.textContent = cs === 'empty' ? 'Backup fehlt' : '⚠ Zugang prüfen';
     if (cs === 'version') pill.textContent = '⚠ Update nötig';
-  } else if (pendingCount) {
+  } else if (openCount()) {
     pill.className = 'savepill';
-    pill.textContent = `${cs === 'busy' ? '↻' : '●'} ${pendingCount} ${cs === 'offline' ? 'offline' : 'offen'}`;
+    pill.textContent = `${cs === 'busy' ? '↻' : '●'} ${openCount()} ${cs === 'offline' ? 'offline' : 'offen'}`;
   } else if (cs === 'offline' || cs === 'error') {
     pill.className = 'savepill';
     pill.textContent = 'offline';
@@ -414,11 +410,12 @@ function renderStatus() {
   let h = '';
   if (adminMode)
     h += '<div class="adminbar"><span>Admin-Modus aktiv</span><button class="btn sm" type="button" data-tb="admin-off">Beenden</button></div>';
-  if (!cloud && books.length)
+  if (!cloud && (books.length || art.length))
     h +=
-      '<div class="banner"><span>Deine Bücher liegen nur auf diesem Gerät.</span><button class="btn sm" type="button" data-tb="open">Verbinden</button></div>';
+      '<div class="banner"><span>Deine Daten liegen nur auf diesem Gerät.</span><button class="btn sm" type="button" data-tb="open">Verbinden</button></div>';
   if (cloud && ['auth', 'perm', 'missing'].includes(cloudState.st))
     h += `<div class="banner"><span>${esc(CLOUD_MSG[cloudState.st])}. Deine Bücher sind hier sicher gespeichert.</span><button class="btn sm" type="button" data-tb="open">Neu verbinden</button></div>`;
+  if (cloud && cs === 'public') h += `<div class="banner"><span>${esc(CLOUD_MSG.public)}.</span></div>`;
   if (cloud && cloudState.st === 'empty')
     h +=
       '<div class="banner"><span>Die Familien-Bibliothek ist noch leer.</span><button class="btn sm" type="button" data-tb="stand">Backup hochladen</button></div>';

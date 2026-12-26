@@ -1,7 +1,6 @@
 'use strict';
 /* ---------- Darstellung ---------- */
-const newFilters = () => Object.fromEntries(['mark', 'owner', 'loc', 'genre', 'cond'].map(k => [k, { not: false, v: [] }]));
-const state = { q: '', sort: 'added', f: newFilters() };
+const newFilters = (groups = GROUPS) => Object.fromEntries(Object.keys(groups).map(k => [k, { not: false, v: [] }]));
 /* Filter: je Gruppe mehrere Werte, als „nur“ (einer davon trifft zu) oder „nicht“ (keiner davon); '-' = ohne Angabe */
 const MARKS = {
   want: '🔖 Will ich lesen',
@@ -11,10 +10,12 @@ const MARKS = {
   unread: '○ Ungelesen',
   lent: 'Verliehen'
 };
+const byCond = list => (a, b) => list.findIndex(c => c[0] === a) - list.findIndex(c => c[0] === b);
 const GROUPS = {
-  owner: { title: 'Gehört', none: 'ohne Besitzer', base: () => ownerNames().filter(Boolean), of: b => [b.owner || '-'] },
+  owner: { title: 'Gehört', always: true, none: 'ohne Besitzer', base: () => ownerNames().filter(Boolean), of: b => [b.owner || '-'] },
   mark: {
     title: 'Meine Listen',
+    always: true,
     base: () => Object.keys(MARKS),
     of: b =>
       [
@@ -25,98 +26,122 @@ const GROUPS = {
         b.lentTo && 'lent'
       ].filter(Boolean)
   },
-  loc: { title: 'Standort', none: 'ohne Standort', base: () => settings.locations, of: b => [b.location || '-'] },
+  loc: { title: 'Standort', always: true, none: 'ohne Standort', base: () => settings.locations, of: b => [b.location || '-'] },
   genre: {
     title: 'Genre',
     none: 'ohne Genre',
+    always: true,
+    sort: (a, b) => a.localeCompare(b, 'de'),
     base: () => [],
     of: b => {
       const g = splitNames(b.genre);
       return g.length ? g : ['-'];
     }
   },
-  cond: { title: 'Zustand', none: 'ohne Zustand', base: () => [], of: b => [b.condition || '-'] }
+  cond: { title: 'Zustand', none: 'ohne Zustand', base: () => [], of: b => [b.condition || '-'], sort: byCond(CONDITIONS) }
 };
+const state = { q: '', sort: 'added', f: newFilters() };
 const SORTS = [
   ['added', 'Neueste'],
   ['title', 'Titel'],
   ['author', 'Autor'],
   ['rating', 'Bewertung']
 ];
-const fName = (k, v) => (v === '-' ? GROUPS[k].none : k === 'mark' ? MARKS[v] : v);
-const fCount = () => Object.values(state.f).reduce((n, f) => n + f.v.length, 0);
-function fOk(k, b) {
-  const f = state.f[k];
+// Beschreibung einer Sammlung für Suche und Filter; die Kunst hat ihre eigene (ARTS in kunst.js)
+const LIB = {
+  state,
+  groups: GROUPS,
+  sorts: SORTS,
+  marks: MARKS,
+  items: () => books,
+  count: n => (n === 1 ? '1 Buch' : n + ' Bücher'),
+  text: b => [
+    b.title,
+    b.authors,
+    b.isbn,
+    b.publisher,
+    b.note,
+    b.location,
+    b.lentTo,
+    b.readBy ? 'gelesen ' + b.readBy : 'ungelesen',
+    mine(b, 'wantBy') ? 'leseliste' : '',
+    b.genre,
+    b.series,
+    b.condition,
+    b.summary,
+    pf(b, 'review')
+  ]
+};
+const fName = (k, v, L = LIB) => (v === '-' ? L.groups[k].none : k === 'mark' ? L.marks[v] : v);
+const fCount = (L = LIB) => Object.values(L.state.f).reduce((n, f) => n + f.v.length, 0);
+function fOk(k, b, L = LIB) {
+  const f = L.state.f[k];
   if (!f.v.length) return true;
-  const has = GROUPS[k].of(b);
+  const has = L.groups[k].of(b);
   return f.not ? !f.v.some(x => has.includes(x)) : k === 'mark' ? f.v.every(x => has.includes(x)) : f.v.some(x => has.includes(x)); // Listen müssen alle zutreffen
 }
-function libList(skip) {
+function libList(skip, L = LIB) {
   // alle Filter außer „skip“
-  const q = state.q.trim().toLowerCase();
-  return books.filter(
-    b =>
-      Object.keys(GROUPS).every(k => k === skip || fOk(k, b)) &&
-      (!q ||
-        [
-          b.title,
-          b.authors,
-          b.isbn,
-          b.publisher,
-          b.note,
-          b.location,
-          b.lentTo,
-          b.readBy ? 'gelesen ' + b.readBy : 'ungelesen',
-          mine(b, 'wantBy') ? 'leseliste' : '',
-          b.genre,
-          b.series,
-          b.condition,
-          b.summary,
-          pf(b, 'review')
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(q))
-  );
+  const q = L.state.q.trim().toLowerCase();
+  return L.items().filter(b => Object.keys(L.groups).every(k => k === skip || fOk(k, b, L)) && (!q || L.text(b).join(' ').toLowerCase().includes(q)));
 }
-function fOptions(k) {
+function fOptions(k, L = LIB) {
   // Zahlen passend zu den übrigen Filtern, z. B. nur Sanjas Bücher
-  const n = {},
-    all = new Set(GROUPS[k].base());
-  state.f[k].v.forEach(x => all.add(x));
-  books.forEach(b => GROUPS[k].of(b).forEach(x => all.add(x)));
-  libList(k).forEach(b => GROUPS[k].of(b).forEach(x => (n[x] = (n[x] || 0) + 1)));
+  const g = L.groups[k],
+    n = {},
+    all = new Set(g.base());
+  L.state.f[k].v.forEach(x => all.add(x));
+  L.items().forEach(b => g.of(b).forEach(x => all.add(x)));
+  libList(k, L).forEach(b => g.of(b).forEach(x => (n[x] = (n[x] || 0) + 1)));
   const o = [...all].filter(x => x !== '-');
-  if (k === 'genre') o.sort((a, b) => a.localeCompare(b, 'de'));
-  if (k === 'cond') o.sort((a, b) => CONDITIONS.findIndex(c => c[0] === a) - CONDITIONS.findIndex(c => c[0] === b));
+  if (g.sort) o.sort(g.sort);
   if (all.has('-')) o.push('-');
   return o.map(v => [v, n[v] || 0]);
 }
-function toggleFilter(k, v) {
-  const f = state.f[k],
+function toggleFilter(k, v, L = LIB) {
+  const f = L.state.f[k],
     on = f.v.includes(v);
   f.v = on ? f.v.filter(x => x !== v) : [...f.v, v];
   if (!on && k === 'mark' && !f.not && (v === 'read' || v === 'unread')) f.v = f.v.filter(x => x === v || (x !== 'read' && x !== 'unread'));
   if (!f.v.length) f.not = false;
 }
-function renderFilters() {
-  const cnt = libList().length;
+// Werte entfernen, die es nicht mehr gibt (z. B. umbenannter Standort)
+function pruneFilters(L = LIB) {
+  for (const k in L.groups) {
+    const f = L.state.f[k];
+    if (!f.v.length) continue;
+    const known = new Set([...L.groups[k].base(), ...L.items().flatMap(L.groups[k].of)]);
+    f.v = f.v.filter(x => known.has(x));
+    if (!f.v.length) f.not = false;
+  }
+}
+const activeFilters = (L = LIB) => Object.keys(L.groups).flatMap(k => L.state.f[k].v.map(v => [k, v]));
+const activeHtml = (L = LIB) =>
+  activeFilters(L)
+    .map(
+      ([k, v]) =>
+        `<button type="button" class="chip" data-g="${k}" data-v="${esc(v)}" aria-label="Filter ${esc(fName(k, v, L))} entfernen">${L.state.f[k].not ? 'nicht ' : ''}${esc(fName(k, v, L))} <span aria-hidden="true">✕</span></button>`
+    )
+    .join('') + (fCount(L) > 1 ? '<button type="button" class="chip plain" data-clear>Zurücksetzen</button>' : '');
+function renderFilters(L = LIB) {
+  const cnt = libList('', L).length;
   const group = k => {
-    const f = state.f[k],
-      o = fOptions(k);
-    if (k === 'cond' && o.length < 2) return '';
-    return `<section class="fgroup"><div class="fhead"><h3>${GROUPS[k].title}</h3><div class="seg" role="group" aria-label="${GROUPS[k].title}: nur oder nicht"><button type="button" class="${f.not ? '' : 'on'}" data-g="${k}" data-not="0" aria-pressed="${!f.not}">nur</button><button type="button" class="${f.not ? 'on' : ''}" data-g="${k}" data-not="1" aria-pressed="${f.not}">nicht</button></div></div>
+    const f = L.state.f[k],
+      o = fOptions(k, L),
+      title = L.groups[k].title;
+    if (o.length < 2 && !L.groups[k].always) return '';
+    return `<section class="fgroup"><div class="fhead"><h3>${title}</h3><div class="seg" role="group" aria-label="${title}: nur oder nicht"><button type="button" class="${f.not ? '' : 'on'}" data-g="${k}" data-not="0" aria-pressed="${!f.not}">nur</button><button type="button" class="${f.not ? 'on' : ''}" data-g="${k}" data-not="1" aria-pressed="${f.not}">nicht</button></div></div>
       <div class="chips wrap">${o
         .map(([v, n]) => {
           const on = f.v.includes(v);
-          return `<button type="button" class="chip ${on ? 'on' + (f.not ? ' off' : '') : ''}${n ? '' : ' zero'}" data-g="${k}" data-v="${esc(v)}" aria-pressed="${on}">${k === 'owner' && v !== '-' ? `<span class="dot" style="background:${ownerColor(v)}"></span>` : ''}${esc(fName(k, v))} <span class="n">${n}</span></button>`;
+          return `<button type="button" class="chip ${on ? 'on' + (f.not ? ' off' : '') : ''}${n ? '' : ' zero'}" data-g="${k}" data-v="${esc(v)}" aria-pressed="${on}">${k === 'owner' && v !== '-' ? `<span class="dot" style="background:${ownerColor(v)}"></span>` : ''}${esc(fName(k, v, L))} <span class="n">${n}</span></button>`;
         })
         .join('')}</div></section>`;
   };
   $('#pick-body').innerHTML = `<h2 id="pick-title" style="margin:0 0 8px">Filtern und sortieren</h2>
-    <section class="fgroup"><div class="fhead"><h3>Sortieren</h3></div><div class="chips wrap">${SORTS.map(([v, t]) => `<button type="button" class="chip ${state.sort === v ? 'on' : ''}" data-sort="${v}" aria-pressed="${state.sort === v}">${t}</button>`).join('')}</div></section>
-    ${Object.keys(GROUPS).map(group).join('')}
-    <div id="pick-foot" class="dfoot"><button type="button" class="btn ghost" data-clear ${fCount() ? '' : 'disabled'}>Zurücksetzen</button><button type="button" class="btn" data-done>${cnt === 1 ? '1 Buch' : cnt + ' Bücher'} anzeigen</button></div>`;
+    <section class="fgroup"><div class="fhead"><h3>Sortieren</h3></div><div class="chips wrap">${L.sorts.map(([v, t]) => `<button type="button" class="chip ${L.state.sort === v ? 'on' : ''}" data-sort="${v}" aria-pressed="${L.state.sort === v}">${t}</button>`).join('')}</div></section>
+    ${Object.keys(L.groups).map(group).join('')}
+    <div id="pick-foot" class="dfoot"><button type="button" class="btn ghost" data-clear ${fCount(L) ? '' : 'disabled'}>Zurücksetzen</button><button type="button" class="btn" data-done>${L.count(cnt)} anzeigen</button></div>`;
 }
 const firstAuthor = a =>
   String(a || '')
@@ -149,7 +174,7 @@ function coverHtml(b, tag = true) {
 }
 function ownerNames() {
   const names = settings.owners.map(o => o.name);
-  books.forEach(b => {
+  [...books, ...art].forEach(b => {
     if (b.owner && !names.includes(b.owner)) names.push(b.owner);
   });
   return names;
@@ -196,21 +221,13 @@ function resetGrid() {
   window.scrollTo(0, 0);
 } // nach Suche, Filter oder Sortierung
 function renderLib() {
-  $('#count').textContent = books.length === 1 ? '1 Buch' : books.length + ' Bücher';
+  if (settings.mode !== 'art') $('#count').textContent = LIB.count(books.length);
   const counts = {};
   books.forEach(b => (counts[b.owner] = (counts[b.owner] || 0) + 1));
   const nWant = books.filter(b => mine(b, 'wantBy')).length,
     nLove = books.filter(b => rating(b) >= 4).length,
     nUnread = books.filter(b => !readByMe(b)).length;
-  // Werte entfernen, die es nicht mehr gibt (z. B. umbenannter Standort)
-  for (const k in GROUPS) {
-    const f = state.f[k];
-    if (f.v.length) {
-      const known = new Set([...GROUPS[k].base(), ...books.flatMap(GROUPS[k].of)]);
-      f.v = f.v.filter(x => known.has(x));
-      if (!f.v.length) f.not = false;
-    }
-  }
+  pruneFilters();
   const nf = fCount(),
     only = (k, v) => !state.f[k].not && state.f[k].v.length === 1 && state.f[k].v[0] === v;
   const quick = (l, n) =>
@@ -231,16 +248,10 @@ function renderLib() {
   $('#filtern').hidden = !nf;
   $('#filterbtn').classList.toggle('on', nf > 0);
   $('#filterbtn').setAttribute('aria-label', nf ? `Filter, ${nf} aktiv` : 'Filter');
-  const act = Object.keys(GROUPS).flatMap(k => state.f[k].v.map(v => [k, v])),
+  const act = activeFilters(),
     plain = nf === 1 && !state.f[act[0][0]].not && (act[0][0] === 'owner' || ['want', 'love', 'unread'].includes(act[0][1]));
   $('#activef').hidden = !nf || plain;
-  $('#activef').innerHTML =
-    act
-      .map(
-        ([k, v]) =>
-          `<button type="button" class="chip" data-g="${k}" data-v="${esc(v)}" aria-label="Filter ${esc(fName(k, v))} entfernen">${state.f[k].not ? 'nicht ' : ''}${esc(fName(k, v))} <span aria-hidden="true">✕</span></button>`
-      )
-      .join('') + (nf > 1 ? '<button type="button" class="chip plain" data-clear>Zurücksetzen</button>' : '');
+  $('#activef').innerHTML = activeHtml();
   const list = libList();
   if (state.sort === 'title') list.sort((a, b) => coll.compare(a.title, b.title));
   else if (state.sort === 'author') list.sort((a, b) => coll.compare(lastName(a.authors), lastName(b.authors)) || coll.compare(a.title, b.title));

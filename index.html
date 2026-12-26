@@ -10,18 +10,25 @@
 <meta name="apple-mobile-web-app-title" content="Bücherregal">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src 'self' blob:; connect-src 'self' https://api.github.com https://services.dnb.de https://sru.k10plus.de https://obv-at-obvsg.alma.exlibrisgroup.com https://www.googleapis.com https://openlibrary.org; form-action 'none'; base-uri 'none'">
-<meta name="app-version" content="2.2">
+<meta name="app-version" content="2.3">
 <title>Bücherregal</title>
-<link rel="stylesheet" href="app.css?v=2.2">
+<link rel="stylesheet" href="app.css?v=2.3">
 </head>
 <body>
-<header><div class="hwrap"><h1>Bücherregal</h1><span class="hright"><button id="savepill" class="savepill" type="button" hidden></button><span class="sub" id="count"></span></span></div>
-  <div id="libbar">
+<header><div class="hwrap"><h1><button type="button" data-mode="books">Bücher</button><button type="button" data-mode="art">Kunst</button></h1><span class="hright"><button id="savepill" class="savepill" type="button" hidden></button><span class="sub" id="count"></span></span></div>
+  <div id="libbar" class="listbar">
     <div class="toolbar">
       <input id="q" class="search" type="search" placeholder="Titel, Autor, Genre, ISBN …" autocomplete="off">
       <button id="filterbtn" class="filterbtn" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span>Filter</span><b id="filtern" hidden></b></button>
     </div>
     <div class="chips" id="owner-filter"></div>
+  </div>
+  <div id="artbar" class="listbar" hidden>
+    <div class="toolbar">
+      <input id="art-q" class="search" type="search" placeholder="Titel, Künstler, Technik, Ort …" autocomplete="off">
+      <button id="art-filterbtn" class="filterbtn" type="button" aria-haspopup="dialog"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4"/></svg><span>Filter</span><b id="art-filtern" hidden></b></button>
+    </div>
+    <div class="chips" id="art-owners"></div>
   </div>
 </header>
 
@@ -29,12 +36,20 @@
   <div id="topbanners"></div>
   <!-- BIBLIOTHEK -->
   <section id="view-lib">
-    <div class="chips wrap" id="activef" hidden></div>
+    <div class="chips wrap" id="activef" data-activef hidden></div>
     <div class="libhead"><span class="muted small" id="resultcount"></span><button class="chip sm" id="pick-start" type="button" hidden>Auswählen</button></div>
     <div class="pickhead" id="pickhead" hidden><b id="pick-n" aria-live="polite"></b><button class="chip sm" id="pick-all" type="button"></button><button class="chip sm" id="pick-cancel" type="button">Abbrechen</button></div>
     <div id="grid" class="grid"></div>
     <div id="grid-more" style="height:1px" hidden></div>
   </section>
+
+  <!-- KUNST -->
+  <section id="view-art" hidden>
+    <div class="chips wrap" id="art-activef" data-activef hidden></div>
+    <p class="muted small" id="art-sum" style="margin:0 0 10px"></p>
+    <div id="art-grid" class="artgrid"></div>
+  </section>
+  <section id="view-artlists" hidden></section>
 
   <!-- LESE ICH -->
   <section id="view-reading" hidden>
@@ -92,9 +107,9 @@
     <p class="muted">Deine Änderungen werden unter diesem Namen festgehalten. Gelesen, Leseliste und Sterne beziehen sich darauf.</p>
     <select id="me" class="t"></select>
 
-    <h2>Ansicht der Bibliothek</h2>
+    <h2>Ansicht der Sammlung</h2>
     <p class="muted">Gilt nur auf diesem Gerät, jeder kann es für sich einstellen.</p>
-    <div class="seg wide" id="view-mode" role="group" aria-label="Ansicht der Bibliothek"><button type="button" data-view="grid">Kacheln</button><button type="button" data-view="list">Liste</button></div>
+    <div class="seg wide" id="view-mode" role="group" aria-label="Ansicht der Sammlung"><button type="button" data-view="grid">Kacheln</button><button type="button" data-view="list">Liste</button></div>
 
     <h2>Stand sichern (Backup)</h2>
     <p class="muted">Ein eingefrorener Stand mit Datum, unabhängig von der Familiendatei: eine JSON mit allem (inkl. Fotos) und eine CSV, die jedes Programm öffnet. Am besten in „Dateien“ in einem eigenen Backup-Ordner ablegen.</p>
@@ -102,14 +117,21 @@
     <label class="switch"><input type="checkbox" id="backup-remind"> Mich alle 10 Wochen daran erinnern</label>
     <p class="muted small" id="backup-info"></p>
 
+    <h2>Kunstsammlung exportieren</h2>
+    <p class="muted">Eigene Datei, getrennt von den Büchern: eine JSON mit allen Angaben, Werten und Fotos in hoher Qualität und eine CSV als Liste. Bei vielen Fotos werden es mehrere JSON-Dateien. Die Datei enthält Werte und Standorte, also nur an vertrauenswürdige Stellen geben.</p>
+    <label class="switch"><input type="checkbox" id="art-withpics" checked> Mit Fotos</label>
+    <div class="row" style="margin-top:8px"><button class="btn sec" id="art-export" type="button">Export vorbereiten</button><button class="btn" id="art-share" type="button" hidden>Dateien sichern</button><button class="btn ghost" id="art-import" type="button">Importieren …</button></div>
+    <p class="muted small" id="art-export-info" aria-live="polite"></p>
+    <input type="file" id="art-file" accept=".json,application/json" multiple hidden>
+
     <div class="admin-only">
     <h2>Personen</h2>
-    <p class="muted">Wem gehören die Bücher? Namen und Farben lassen sich ändern. Beim Umbenennen werden die Bücher mitgenommen.</p>
+    <p class="muted">Wem gehören die Bücher? Namen und Farben lassen sich ändern. Beim Umbenennen werden Bücher und Kunst mitgenommen.</p>
     <div id="owners-edit"></div>
     <button class="btn ghost sm" id="owner-add" type="button">+ Person hinzufügen</button>
 
     <h2>Standorte</h2>
-    <p class="muted">Wo stehen die Bücher? Beim Umbenennen werden die Bücher mitgenommen.</p>
+    <p class="muted">Für Bücher und Kunst. Beim Umbenennen wird beides mitgenommen.</p>
     <div id="locs-edit"></div>
     <button class="btn ghost sm" id="loc-add" type="button">+ Standort hinzufügen</button>
 
@@ -157,9 +179,9 @@
 </main>
 
 <nav class="tabbar">
-  <button data-tab="lib" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h4v16H4zM10 4h4v16h-4zM15.5 5l3.4-.9 3.6 14.6-3.4.9z"/></svg>Bibliothek</button>
+  <button data-tab="lib" class="on" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="m-books"><path d="M4 4h4v16H4zM10 4h4v16h-4zM15.5 5l3.4-.9 3.6 14.6-3.4.9z"/></svg><svg viewBox="0 0 24 24" class="m-art" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18v14H3zM6 8h12v8H6zM8 16l3-4 2 2 2-2.5 2 4.5"/></svg><span class="m-books">Bibliothek</span><span class="m-art">Sammlung</span></button>
   <button data-tab="reading" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10 5 7 4.5 3 5v13c4-.5 7 0 9 1.5 2-1.5 5-2 9-1.5V5c-4-.5-7 0-9 1.5zM12 6.5v13"/><path d="M16 4.6v5l1.5-1 1.5 1V4.8"/></svg>Listen</button>
-  <button data-tab="scan" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg>Scannen</button>
+  <button data-tab="scan" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" class="m-books"><path d="M3 7V4h3M18 4h3v3M21 17v3h-3M6 20H3v-3M7 8v8M10 8v8M13 8v8M16.5 8v8"/></svg><svg viewBox="0 0 24 24" class="m-art" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.4"/></svg><span class="m-books">Scannen</span><span class="m-art">Erfassen</span></button>
   <button data-tab="settings" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg>Einstellungen</button>
 </nav>
 
@@ -176,8 +198,11 @@
 <dialog id="quick" aria-labelledby="quick-title"><div class="sheet-inner"><div class="grab"></div><div id="quick-body"></div></div></dialog>
 <dialog id="series" aria-labelledby="series-title"><div class="sheet-inner"><div class="grab"></div><div id="series-body"></div></div></dialog>
 <dialog id="bulk" aria-labelledby="bulk-title"><div class="sheet-inner"><div class="grab"></div><div id="bulk-body"></div></div></dialog>
+<dialog id="artsheet" aria-labelledby="artsheet-title"><div class="sheet-inner"><div class="grab"></div><div id="artsheet-body"></div></div></dialog>
+<dialog id="artview" aria-labelledby="artview-title"><div class="sheet-inner"><h2 id="artview-title"></h2><img id="artview-img" alt=""><div class="row" style="margin-top:12px"><button type="button" class="btn ghost sm" data-pv="drop">Entfernen</button><button type="button" class="btn sec sm" data-pv="new">Neues Foto</button><button type="button" class="btn sm" data-pv="close" style="margin-left:auto">Fertig</button></div></div></dialog>
 <dialog id="finish"><div class="sheet-inner"><div class="grab"></div><div id="finish-body"></div></div></dialog>
 <input type="file" id="photo-input" accept="image/*" capture="environment" hidden>
+<input type="file" id="art-photo" accept="image/*" hidden>
 <input type="file" id="lib-file" multiple hidden>
 <input type="file" id="stand-file" hidden>
 <div id="chooser" class="chooser" hidden>
@@ -214,19 +239,21 @@
   <button class="btn" id="gr-close" type="button">Fertig</button>
 </div></div>
 <div id="toast"></div>
-<script src="js/basis.js?v=2.2"></script>
-<script src="js/genre.js?v=2.2"></script>
-<script src="js/daten.js?v=2.2"></script>
-<script src="js/katalog.js?v=2.2"></script>
-<script src="js/bibliothek.js?v=2.2"></script>
-<script src="js/auswahl.js?v=2.2"></script>
-<script src="js/buch.js?v=2.2"></script>
-<script src="js/scannen.js?v=2.2"></script>
-<script src="js/nummern.js?v=2.2"></script>
-<script src="js/listen.js?v=2.2"></script>
-<script src="js/pflege.js?v=2.2"></script>
-<script src="js/austausch.js?v=2.2"></script>
-<script src="js/abgleich.js?v=2.2"></script>
-<script src="js/app.js?v=2.2"></script>
+<script src="js/basis.js?v=2.3"></script>
+<script src="js/genre.js?v=2.3"></script>
+<script src="js/daten.js?v=2.3"></script>
+<script src="js/katalog.js?v=2.3"></script>
+<script src="js/bibliothek.js?v=2.3"></script>
+<script src="js/auswahl.js?v=2.3"></script>
+<script src="js/buch.js?v=2.3"></script>
+<script src="js/scannen.js?v=2.3"></script>
+<script src="js/nummern.js?v=2.3"></script>
+<script src="js/listen.js?v=2.3"></script>
+<script src="js/pflege.js?v=2.3"></script>
+<script src="js/austausch.js?v=2.3"></script>
+<script src="js/abgleich.js?v=2.3"></script>
+<script src="js/kunst-daten.js?v=2.3"></script>
+<script src="js/kunst.js?v=2.3"></script>
+<script src="js/app.js?v=2.3"></script>
 </body>
 </html>

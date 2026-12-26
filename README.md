@@ -1,6 +1,6 @@
 # Bücherregal
 
-Web-App für die Familienbibliothek: Bücher per ISBN scannen, suchen, bewerten, verleihen.
+Web-App für die Familienbibliothek: Bücher per ISBN scannen, suchen, bewerten, verleihen. Dazu eine Kunstsammlung mit Fotos, Kaufpreis und Bewertungen.
 App: https://gmh97sn5dn-ops.github.io/buecherregal/
 
 Dieses Repository enthält nur die App. Die Bücher liegen auf den Geräten und in einem eigenen, **privaten** Repository, über das sich die Geräte abgleichen.
@@ -24,6 +24,8 @@ Reines HTML, CSS und JavaScript ohne Bauschritt. Die Dateien in `js/` teilen sic
 | `pflege.js` | Admin: Genres, fehlende Daten, Doppelte, ISBN-Suche |
 | `austausch.js` | CSV, Backup, Familiendatei, Hinweise oben |
 | `abgleich.js` | Abgleich über GitHub, Geräte per QR-Code freischalten |
+| `kunst-daten.js` | Kunst: Speicher, Fotos, Abgleich, Export und Import |
+| `kunst.js` | Kunst: Sammlung, Listen, Stück erfassen und bearbeiten |
 | `app.js` | Einstellungen, Ereignisse, Start |
 
 `js/zxing-0.21.3.min.js` ist die unveränderte Barcode-Bibliothek [ZXing](https://github.com/zxing-js/library) (MIT). `pl/` ist ein Auszug aus dem Katalog der polnischen Nationalbibliothek (CC0), gebaut von `werkzeug/katalog_pl.py` über „Actions“ → „Polnischen Katalog bauen“.

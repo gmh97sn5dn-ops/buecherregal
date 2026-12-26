@@ -26,16 +26,16 @@ const FIELDS = [
   'added',
   'updated'
 ];
-const DB = {
+// stores = {Name: Schlüsselfeld oder null}; all() liest ohne Angabe den ersten
+const makeDb = (name, version, stores) => ({
   db: null,
   open() {
     return new Promise((res, rej) => {
-      const r = indexedDB.open('buecherregal', 2);
+      const r = indexedDB.open(name, version);
       r.onupgradeneeded = () => {
         const d = r.result;
-        if (!d.objectStoreNames.contains('books')) d.createObjectStore('books', { keyPath: 'id' });
-        if (!d.objectStoreNames.contains('log')) d.createObjectStore('log', { keyPath: 'id' });
-        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+        for (const [n, keyPath] of Object.entries(stores))
+          if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, keyPath ? { keyPath } : undefined);
       };
       r.onsuccess = () => {
         this.db = r.result;
@@ -44,10 +44,10 @@ const DB = {
       r.onerror = () => rej(r.error);
     });
   },
-  run(stores, fn) {
+  run(names, fn) {
     return new Promise((res, rej) => {
-      const tx = this.db.transaction(stores, 'readwrite');
-      fn(...stores.map(n => tx.objectStore(n)));
+      const tx = this.db.transaction(names, 'readwrite');
+      fn(...names.map(n => tx.objectStore(n)));
       tx.oncomplete = () => res();
       tx.onerror = () => rej(tx.error);
       tx.onabort = () => rej(tx.error);
@@ -61,7 +61,7 @@ const DB = {
       q.onerror = () => rej(q.error);
     });
   },
-  all(store = 'books') {
+  all(store = Object.keys(stores)[0]) {
     return this.read(store);
   },
   getMeta(k) {
@@ -72,7 +72,8 @@ const DB = {
       st.put(v, k);
     });
   }
-};
+});
+const DB = makeDb('buecherregal', 2, { books: 'id', log: 'id', meta: null });
 let books = [];
 const blankBook = () => ({
   id: uid(),

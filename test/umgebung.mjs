@@ -33,9 +33,9 @@ export class FakeGitHub {
   offline = false;
   puts = 0;
   delay = 0;
-  set(p, text) {
-    const sha = crypto.createHash('sha1').update(text).digest('hex');
-    this.files.set(p, { sha, text });
+  set(p, data) {
+    const sha = crypto.createHash('sha1').update(data).digest('hex');
+    this.files.set(p, { sha, data });
     return sha;
   }
   async handle(route) {
@@ -46,19 +46,20 @@ export class FakeGitHub {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
     if (this.delay) await new Promise(r => setTimeout(r, this.delay));
     const rest = decodeURIComponent(new URL(req.url()).pathname).replace(/^\/repos\/[^/]+\/[^/]+/, '');
-    if (!rest) return json(200, { private: true });
+    if (!rest) return json(200, { private: !this.public });
     if (rest.startsWith('/git/trees/')) return json(200, { tree: [...this.files].map(([p, f]) => ({ path: p, sha: f.sha, type: 'blob' })) });
     if (rest.startsWith('/git/blobs/')) {
       const f = [...this.files.values()].find(x => x.sha === rest.slice(11));
-      return f ? route.fulfill({ status: 200, headers, contentType: 'application/json', body: f.text }) : json(404, {});
+      return f ? route.fulfill({ status: 200, headers, contentType: 'application/json', body: f.data }) : json(404, {});
     }
     const p = rest.replace('/contents/', ''),
       cur = this.files.get(p);
+    if (req.method() === 'GET' && cur && req.headers().accept.includes('raw')) return route.fulfill({ status: 200, headers, body: cur.data });
     if (req.method() === 'GET') return cur ? json(200, { sha: cur.sha }) : json(404, {});
     const body = req.postDataJSON();
     if ((cur?.sha || '') !== (body.sha || '')) return json(409, {});
     this.puts++;
-    return json(200, { content: { sha: this.set(p, Buffer.from(body.content, 'base64').toString('utf8')) } });
+    return json(200, { content: { sha: this.set(p, Buffer.from(body.content, 'base64')) } });
   }
 }
 

@@ -291,7 +291,8 @@ function pickPhoto() {
     inp.click();
   });
 }
-async function resizeImage(file, max) {
+const resizeImage = async (file, max) => (await imageCanvas(file, max)).toDataURL('image/jpeg', 0.75);
+async function imageCanvas(file, max) {
   const url = URL.createObjectURL(file);
   try {
     const img = await new Promise((ok, err) => {
@@ -305,7 +306,7 @@ async function resizeImage(file, max) {
     c.width = Math.round(img.width * s);
     c.height = Math.round(img.height * s);
     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.75);
+    return c;
   } finally {
     URL.revokeObjectURL(url);
   }

@@ -15,13 +15,14 @@ try {
 const defaultRepo = () => (/^(.+)\.github\.io$/.exec(location.hostname) || [, 'dein-name'])[1] + '/buecherregal-daten';
 const countOpen = log => log.filter(e => (cloud ? !e.c : e.pending)).length;
 const stripEntry = ({ pending, c, ...e }) => e;
-function b64(text) {
-  const u = new TextEncoder().encode(text),
+// data: Text oder Bytes (Uint8Array)
+function b64(data) {
+  const u = typeof data === 'string' ? new TextEncoder().encode(data) : data,
     p = [];
   for (let i = 0; i < u.length; i += 32768) p.push(String.fromCharCode.apply(null, u.subarray(i, i + 32768)));
   return btoa(p.join(''));
 }
-async function gh(cfg, path, { method = 'GET', body, accept = 'application/vnd.github+json', text = false, ms = 60000 } = {}) {
+async function gh(cfg, path, { method = 'GET', body, accept = 'application/vnd.github+json', as = 'json', ms = 60000 } = {}) {
   const ac = new AbortController(),
     t = setTimeout(() => ac.abort(), ms);
   try {
@@ -38,13 +39,13 @@ async function gh(cfg, path, { method = 'GET', body, accept = 'application/vnd.g
       e.limited = r.status === 403 && r.headers.get('x-ratelimit-remaining') === '0';
       throw e;
     }
-    return text ? await r.text() : await r.json();
+    return await r[as]();
   } finally {
     clearTimeout(t);
   }
 }
 const encPath = p => '/contents/' + p.split('/').map(encodeURIComponent).join('/');
-const ghBlob = sha => gh(cloud, '/git/blobs/' + sha, { accept: 'application/vnd.github.raw+json', text: true, ms: 120000 });
+const ghBlob = sha => gh(cloud, '/git/blobs/' + sha, { accept: 'application/vnd.github.raw+json', as: 'text', ms: 120000 });
 async function ghTree() {
   try {
     const j = await gh(cloud, '/git/trees/HEAD?recursive=1');
@@ -54,8 +55,8 @@ async function ghTree() {
     throw e;
   } // 409 = Repository ist noch leer
 }
-async function ghPut(path, text, message, sha) {
-  const j = await gh(cloud, encPath(path), { method: 'PUT', ms: 180000, body: { message, content: b64(text), ...(sha ? { sha } : {}) } });
+async function ghPut(path, data, message, sha) {
+  const j = await gh(cloud, encPath(path), { method: 'PUT', ms: 180000, body: { message, content: b64(data), ...(sha ? { sha } : {}) } });
   return j.content.sha;
 }
 async function ghSha(path) {
@@ -67,7 +68,8 @@ async function ghSha(path) {
   }
 }
 const isStand = p => /^(stand\/)?[^/]+\.json$/i.test(p),
-  isLog = p => /^log\/.+\.json$/i.test(p);
+  isLog = p => /^log\/.+\.json$/i.test(p),
+  isArtLog = p => /^kunst\/log\/.+\.json$/i.test(p);
 // Backup-Stand oder Familiendatei → Ausgangsstand + Protokoll
 function readStand(j) {
   if (!j || j.app !== FILE_APP) return null;
@@ -99,7 +101,7 @@ async function fetchFiles(list) {
         out.files[f.path] = f.sha;
         continue;
       }
-      if (isLog(f.path)) (j.entries || []).forEach(e => out.entries.push({ ...e, c: f.path }));
+      if (isLog(f.path) || isArtLog(f.path)) (j.entries || []).forEach(e => out.entries.push({ ...e, c: f.path }));
       else {
         const s = readStand(j);
         if (s) {
@@ -208,17 +210,18 @@ async function applyRemote(remote) {
   });
   return news;
 }
-async function pushLocal() {
+// Eigene Änderungen hochladen: db = Bücher oder Kunst, dir = Ordner im Repository, done(offen) nach jeder Datei
+async function pushLocal(db, dir, done) {
   for (let round = 0; round < 200; round++) {
-    const log = await DB.all('log'),
+    const log = await db.all('log'),
       open = log.filter(e => !e.c).sort((a, b) => (a.ts < b.ts ? -1 : 1));
     if (!open.length) return;
-    const meta = (await DB.getMeta('sync')) || { files: {} };
+    const meta = (await db.getMeta('sync')) || { files: {} };
     let cur = meta.cur,
       have = cur ? log.filter(e => e.c === cur.path).map(stripEntry) : [],
       size = JSON.stringify(have).length;
     if (!cur || size > CHUNK_MAX) {
-      cur = { path: `log/${DEVICE_ID}/${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}.json`, sha: '' };
+      cur = { path: `${dir}/${DEVICE_ID}/${new Date().toISOString().replace(/\D/g, '').slice(0, 17)}.json`, sha: '' };
       have = [];
       size = 0;
     }
@@ -258,14 +261,14 @@ async function pushLocal() {
       }
     }
     await withLock(async () => {
-      const m = (await DB.getMeta('sync')) || { files: {} };
+      const m = (await db.getMeta('sync')) || { files: {} };
       m.cur = { path: cur.path, sha: newSha };
       if (!foreign) m.files[cur.path] = newSha;
-      await DB.run(['log', 'meta'], (ls, ms) => {
+      await db.run(['log', 'meta'], (ls, ms) => {
         take.forEach(e => ls.put({ ...e, pending: 0, c: cur.path }));
         ms.put(m, 'sync');
       });
-      pendingCount = countOpen(await DB.all('log'));
+      done(countOpen(await db.all('log')));
     });
     renderStatus();
   }
@@ -278,6 +281,7 @@ const CLOUD_MSG = {
   perm: 'Der Schlüssel darf nicht schreiben (Contents: Read and write nötig)',
   missing: 'Repository nicht gefunden – Name oder Schlüssel prüfen',
   empty: 'Verbunden – es fehlt noch der Backup-Stand',
+  public: 'Das Repository ist öffentlich. Kunst wird erst abgeglichen, wenn es auf „Private“ steht',
   version: 'Bitte zuerst die App aktualisieren',
   error: 'Abgleich fehlgeschlagen – wird erneut versucht',
   idle: 'Noch nicht abgeglichen'
@@ -291,8 +295,8 @@ const errState = e =>
         ? 'perm'
         : e.status === 404
           ? 'missing'
-          : e.status === 'version'
-            ? 'version'
+          : e.status === 'version' || e.status === 'public'
+            ? e.status
             : e.status
               ? 'error'
               : 'offline';
@@ -314,7 +318,7 @@ async function syncNow(loud) {
     syncAgain = true;
     return false;
   }
-  if (dlg.open || fin.open) {
+  if (dlg.open || fin.open || artDlg.open) {
     scheduleSync(8000);
     return false;
   } // nicht unter einem offenen Buch umbauen
@@ -322,7 +326,8 @@ async function syncNow(loud) {
   setCloudState('busy');
   let ok = false;
   try {
-    const files = (await ghTree()).filter(f => isStand(f.path) || isLog(f.path)),
+    const tree = await ghTree(),
+      files = tree.filter(f => isStand(f.path) || isLog(f.path)),
       meta = await DB.getMeta('sync');
     let ready = !!meta;
     const want = files.filter(f => !meta || meta.files[f.path] !== f.sha);
@@ -346,7 +351,8 @@ async function syncNow(loud) {
         else if (remote.bases.length) toast('Neuer Backup-Stand übernommen');
       }
       if (ready) {
-        await pushLocal();
+        await pushLocal(DB, 'log', n => (pendingCount = n));
+        await syncArt(tree);
         setCloudState('ok');
         ok = true;
         if (loud) toast('Alles abgeglichen');
@@ -393,10 +399,7 @@ async function connectCloud(cfg, me) {
     toast(CLOUD_MSG[errState(e)], 6000);
     return false;
   }
-  if (cloud && cloud.repo !== cfg.repo)
-    await DB.run(['meta'], ms => {
-      ms.delete('sync');
-    });
+  if (cloud && cloud.repo !== cfg.repo) await forgetSync();
   cloud = cfg;
   try {
     localStorage.setItem(CLOUD_KEY, JSON.stringify(cfg));
@@ -413,15 +416,21 @@ async function connectCloud(cfg, me) {
   await syncNow();
   return true;
 }
+const forgetSync = () =>
+  Promise.all(
+    [DB, ART].map(db =>
+      db.run(['meta'], ms => {
+        ms.delete('sync');
+      })
+    )
+  );
 async function disconnectCloud() {
   if (!confirm('Dieses Gerät trennen? Die Bücher bleiben hier gespeichert, werden aber nicht mehr abgeglichen.')) return;
   cloud = null;
   try {
     localStorage.removeItem(CLOUD_KEY);
   } catch (e) {}
-  await DB.run(['meta'], ms => {
-    ms.delete('sync');
-  });
+  await forgetSync();
   pendingCount = countOpen(await DB.all('log'));
   renderStatus();
   renderSettings();
@@ -459,7 +468,7 @@ function renderCloudPanel() {
     return;
   }
   const bad = !['ok', 'busy', 'idle'].includes(cloudState.st);
-  el.innerHTML = `<div class="filebox"><div class="big">${bad ? '⚠ ' : ''}${esc(CLOUD_MSG[cloudState.st])}</div>${pendingCount ? `${pendingCount} ${pendingCount === 1 ? 'Änderung wartet' : 'Änderungen warten'} noch<br>` : ''}${cloudState.at ? 'Zuletzt abgeglichen: ' + fmtTime(cloudState.at) : ''}</div>
+  el.innerHTML = `<div class="filebox"><div class="big">${bad ? '⚠ ' : ''}${esc(CLOUD_MSG[cloudState.st])}</div>${openCount() ? `${openCount()} ${openCount() === 1 ? 'Änderung wartet' : 'Änderungen warten'} noch<br>` : ''}${cloudState.at ? 'Zuletzt abgeglichen: ' + fmtTime(cloudState.at) : ''}</div>
     <div class="row" style="margin-top:10px"><button class="btn sec" type="button" data-cl="sync">Jetzt abgleichen</button>${cloudState.st === 'empty' ? '<button class="btn" type="button" data-cl="stand">Backup-Stand hochladen …</button>' : ''}${cloudState.st === 'auth' ? '<button class="btn" type="button" data-cl="connect">Neu verbinden …</button>' : ''}</div>
     <div class="admin-only" style="margin-top:10px"><div class="muted small">Repository: ${esc(cloud.repo)}</div><div class="row" style="margin-top:8px"><button class="btn" type="button" data-cl="qr">Gerät freischalten (QR-Code)</button>${cloudState.st !== 'empty' ? '<button class="btn ghost sm" type="button" data-cl="stand">Backup-Stand hochladen …</button>' : ''}<button class="btn ghost sm" type="button" data-cl="connect">Zugang ändern</button><button class="btn ghost sm" type="button" data-cl="off">Gerät trennen</button></div></div>`;
 }

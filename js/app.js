@@ -45,10 +45,15 @@ function renderSettings() {
 /* ---------- Tabs & Ereignisse ---------- */
 let currentTab = 'lib';
 function showTab(t) {
+  if (artMode() && t === 'scan') return openArt(null); // Kunst wird nicht gescannt, sondern fotografiert
   currentTab = t;
-  $('#libbar').hidden = t !== 'lib';
+  const a = artMode();
+  $('#libbar').hidden = a || t !== 'lib';
+  $('#artbar').hidden = !a || t !== 'lib';
+  $('#view-art').hidden = !a || t !== 'lib';
+  $('#view-artlists').hidden = !a || t !== 'reading';
   ['lib', 'reading', 'scan', 'settings'].forEach(x => {
-    $('#view-' + x).hidden = x !== t;
+    $('#view-' + x).hidden = x !== t || (a && x !== 'settings');
     $(`.tabbar [data-tab="${x}"]`).classList.toggle('on', x === t);
   });
   if (t === 'scan') {
@@ -57,10 +62,16 @@ function showTab(t) {
     Scanner.start();
   } else Scanner.stop();
   if (t === 'settings') renderSettings();
-  if (t === 'reading') renderReading();
+  if (t === 'reading') a ? renderArtLists() : renderReading();
   window.scrollTo(0, 0);
 }
+function openFilters() {
+  renderFilters(viewList());
+  $('#pick').showModal();
+  $('#pick .sheet-inner').scrollTop = 0;
+}
 function bind() {
+  bindArt();
   document.addEventListener(
     'error',
     e => {
@@ -87,14 +98,10 @@ function bind() {
     state.q = e.target.value;
     resetGrid();
   });
-  const clearFilters = () => {
-    state.f = newFilters();
+  const clearFilters = (L = LIB) => {
+    L.state.f = newFilters(L.groups);
   };
-  $('#filterbtn').addEventListener('click', () => {
-    renderFilters();
-    $('#pick').showModal();
-    $('#pick .sheet-inner').scrollTop = 0;
-  });
+  $('#filterbtn').addEventListener('click', openFilters);
   $('#pick').addEventListener('click', e => {
     const t = e.target,
       b = t.closest('button');
@@ -103,17 +110,19 @@ function bind() {
       return;
     }
     if (!b) return;
-    const d = b.dataset;
-    if (d.sort) state.sort = d.sort;
-    else if (d.not) state.f[d.g].not = d.not === '1';
-    else if (d.v) toggleFilter(d.g, d.v);
-    else if ('clear' in d) clearFilters();
+    const d = b.dataset,
+      L = viewList();
+    if (d.sort) L.state.sort = d.sort;
+    else if (d.not) L.state.f[d.g].not = d.not === '1';
+    else if (d.v) toggleFilter(d.g, d.v, L);
+    else if ('clear' in d) clearFilters(L);
     else return;
     const box = $('#pick .sheet-inner'),
       top = box.scrollTop;
-    renderFilters();
+    renderFilters(L);
     box.scrollTop = top;
-    resetGrid();
+    if (artMode()) renderArt();
+    else resetGrid();
   });
   $('#activef').addEventListener('click', e => {
     const b = e.target.closest('button');
@@ -337,6 +346,8 @@ function bind() {
         if (ch) changed.push(c);
       }
       if (changed.length) await saveMany(changed);
+      if (settings.artOwner === oldN) settings.artOwner = newN;
+      await patchArt(() => art.filter(a => a.owner === oldN).map(a => ({ id: a.id, owner: newN })));
     }
     saveSettings();
     recordCfg('owners', settings.owners);
@@ -386,6 +397,8 @@ function bind() {
     if (settings.currentLocation === oldN) settings.currentLocation = newN;
     const changed = books.filter(b => b.location === oldN).map(b => ({ ...b, location: newN }));
     if (changed.length) await saveMany(changed);
+    if (settings.artLocation === oldN) settings.artLocation = newN;
+    await patchArt(() => art.filter(a => a.location === oldN).map(a => ({ id: a.id, location: newN })));
     saveSettings();
     recordCfg('locations', settings.locations);
     renderLib();
@@ -416,6 +429,7 @@ function bind() {
     saveSettings();
     renderViewMode();
     renderLib();
+    renderArt();
   });
   $('#backup-btn').addEventListener('click', exportBackup);
   $('#backup-remind').addEventListener('change', e => {
@@ -572,11 +586,11 @@ function bind() {
   $('#wipe').addEventListener('click', async () => {
     if (
       !confirm(
-        `Die Arbeitskopie (${books.length} Bücher) auf diesem Gerät löschen? ${cloud ? 'Danach wird alles neu aus der Familien-Bibliothek geladen.' : 'Achtung: Das Gerät ist nicht verbunden, ohne Backup sind die Bücher weg!'}`
+        `Die Arbeitskopie (${books.length} Bücher${art.length ? ', ' + ARTS.count(art.length) + ' Kunst' : ''}) auf diesem Gerät löschen? ${cloud ? 'Danach wird alles neu aus der Familien-Bibliothek geladen.' : 'Achtung: Das Gerät ist nicht verbunden, ohne Backup ist alles weg!'}`
       )
     )
       return;
-    if (pendingCount && !confirm(`Achtung: ${pendingCount} Änderungen sind noch nicht gesichert und gehen verloren. Trotzdem löschen?`)) return;
+    if (openCount() && !confirm(`Achtung: ${openCount()} Änderungen sind noch nicht gesichert und gehen verloren. Trotzdem löschen?`)) return;
     if (syncing) return toast('Der Abgleich läuft gerade – bitte gleich noch einmal.');
     const at = new Date().toISOString();
     await DB.run(['books', 'log', 'meta'], (bs, ls, ms) => {
@@ -585,6 +599,7 @@ function bind() {
       ms.clear();
       ms.put({ id: 'b-' + uid(), at, books: [], cfg: { owners: settings.owners, locations: settings.locations }, cfgAt: '' }, 'base');
     });
+    await wipeArt();
     books = [];
     wishes = [];
     pendingCount = 0;
@@ -602,7 +617,7 @@ function bind() {
       QrScan.stop();
       hideGrant();
       hiddenAt = Date.now();
-      if (pendingCount) syncNow();
+      if (openCount()) syncNow();
     } else {
       if (adminMode && hiddenAt && Date.now() - hiddenAt > 30 * 60e3) setAdmin(false);
       fitText();
@@ -686,6 +701,7 @@ async function checkUpdate() {
     adminMode = sessionStorage.getItem('buecherregal.admin') === '1';
   } catch (e) {}
   document.body.classList.toggle('admin', adminMode);
+  renderMode();
   try {
     await DB.open();
     books = await DB.all();
@@ -719,6 +735,7 @@ async function checkUpdate() {
       });
     }
     lastTs = newestTs(log);
+    await loadArt();
   } catch (e) {
     books = [];
     toast('Speicher nicht verfügbar – privater Modus?', 5000);
@@ -727,6 +744,8 @@ async function checkUpdate() {
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
   } catch (e) {}
   renderLib();
+  renderArt();
+  if (artMode()) showTab('lib');
   renderRecent();
   renderStatus();
   checkUpdate();

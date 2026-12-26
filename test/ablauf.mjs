@@ -46,6 +46,7 @@ const setup = n => {
   g.set('stand/start.json', stand(seed(n)));
   return g;
 };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const sorted = l => [...l].sort((a, b) => (a.id < b.id ? -1 : 1));
 const pick = (l, id) => l.find(b => b.id === id);
 const typeIsbn = async (p, isbn) => {
@@ -96,9 +97,9 @@ if (OLD)
     });
     const before = await p.evaluate(async () => ({ books: await DB.all(), log: (await DB.all('log')).length, wishes, settings, pendingCount }));
     server.root = APP;
-    await p.goto(server.url + '?v=2.2');
+    await p.goto(server.url + '?v=2.3');
     await p.waitForFunction(() => DB.db && books.length);
-    assert.equal(await p.textContent('#app-version'), 'Version 2.2');
+    assert.equal(await p.textContent('#app-version'), 'Version 2.3');
     const after = await p.evaluate(async () => ({ books: await DB.all(), log: (await DB.all('log')).length, wishes, settings, pendingCount }));
     assert.equal(before.books.length, 1999);
     assert.equal(before.pendingCount, 1);
@@ -458,6 +459,182 @@ await test('Ansicht: Liste oder Kacheln, nur auf diesem Gerät', async () => {
   await p.click('[data-view=grid]');
   await p.click('[data-tab=lib]');
   assert.equal(await p.locator('.book').count(), 30);
+});
+
+// Testfoto in Handygröße, im Browser gemalt
+const photo = async (p, color) => {
+  const url = await p.evaluate(c => {
+    const e = document.createElement('canvas');
+    e.width = 4000;
+    e.height = 3000;
+    const x = e.getContext('2d');
+    x.fillStyle = c;
+    x.fillRect(0, 0, 4000, 3000);
+    return e.toDataURL('image/jpeg', 0.9);
+  }, color);
+  return { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(url.split(',')[1], 'base64') };
+};
+const allArt = p => p.evaluate(() => ART.all());
+const pics = p => p.evaluate(async () => (await ART.all('pics')).map(x => [x.id, x.buf.byteLength]));
+
+await test('Kunst: erfassen, abgleichen, exportieren, ergänzt importieren', async () => {
+  const g = setup(20),
+    a = await dev(g),
+    p = a.page;
+  const booksBefore = await allBooks(p);
+  await p.click('[data-mode=art]');
+  assert.equal(await p.isVisible('#view-lib'), false);
+  await p.click('[data-tab=scan]');
+  assert.equal(await p.locator('[data-act=skip]').count(), 0); // erstes Foto ist Pflicht
+  await p.setInputFiles('#art-photo', []);
+  const shoot = async (sel, color) => {
+    const chooser = p.waitForEvent('filechooser');
+    await p.click(sel);
+    await (await chooser).setFiles(await photo(p, color));
+  };
+  await shoot('[data-pic="1"]', '#a33');
+  await p.click('[data-act=skip]');
+  await shoot('[data-pic="3"]', '#33a');
+  await p.fill('[name=title]', 'Roter See');
+  await p.fill('[name=artist]', 'Anna Berger');
+  await p.click('[data-kind=Gemälde]');
+  await p.click('[data-sug=technique][data-v=Öl]');
+  await p.click('[data-sug=support][data-v=Leinwand]');
+  assert.equal(await p.inputValue('[name=technique]'), 'Öl');
+  await p.fill('[name=height]', '80');
+  await p.click('#artsheet [data-sloc=Büro]');
+  await p.fill('[name=price]', '1.250,50');
+  await p.fill('[name="v:amount"]', '2000');
+  await p.fill('[name="v:source"]', 'Gutachten');
+  await p.click('#artsheet [data-act=save]');
+  await p.waitForFunction(() => !artDlg.open);
+  let [x] = await allArt(p);
+  assert.deepEqual([x.title, x.price, x.support, x.location, x.pic2, x.owner], ['Roter See', '1250.5', 'Leinwand', 'Büro', '', 'Marcel']);
+  assert.match(await p.textContent('#art-sum'), /2\.000/);
+  await sync(p);
+  assert.equal(await p.evaluate(() => openCount()), 0);
+  const files = [...g.files.keys()].filter(f => f.startsWith('kunst/'));
+  assert.equal(files.filter(f => /^kunst\/bilder\/.+\.jpg$/.test(f)).length, 2);
+  assert.equal(files.filter(f => /^kunst\/log\/.+\.json$/.test(f)).length, 1);
+  assert.ok(![...g.files].some(([f, v]) => !f.startsWith('kunst/') && String(v.data).includes('Roter See')), 'Kunst steht nicht bei den Büchern');
+
+  // zweites Gerät: Angaben sofort da, großes Foto erst beim Ansehen; gleichzeitige Änderungen bleiben beide
+  const b = await dev(g, { me: 'Sanja' }),
+    q = b.page;
+  assert.deepEqual(await allArt(q), await allArt(p));
+  assert.equal((await pics(q)).length, 0);
+  await q.click('[data-mode=art]');
+  await q.click('.artcard');
+  await q.click('[data-show="1"]');
+  await q.waitForFunction(() => $('#artview-img').naturalWidth === 2400);
+  await q.click('[data-pv=close]');
+  await q.fill('[name=frame]', 'Eiche');
+  await q.click('#artsheet [data-act=save]');
+  await q.waitForFunction(() => !artDlg.open);
+  await p.evaluate(id => patchArt([{ id, year: '1999' }]), x.id);
+  await sync(q);
+  await sync(p);
+  await sync(q);
+  [x] = await allArt(p);
+  assert.deepEqual([x.frame, x.year], ['Eiche', '1999']);
+  assert.deepEqual(await allArt(q), await allArt(p));
+
+  // Listen
+  await p.click('[data-tab=reading]');
+  await p.click('[data-v=photos]');
+  assert.equal(await p.locator('.artcard').count(), 1);
+  assert.equal(await p.isVisible('#view-artlists'), false);
+
+  // Export mit Fotos in voller Größe
+  await p.evaluate(() => (window.isMobile = () => false));
+  const { json, csv } = await p.evaluate(async () => {
+    const { files, missing } = await exportArt(true);
+    return { json: await files[0].text(), csv: await files[1].text(), missing };
+  });
+  const j = JSON.parse(json);
+  assert.equal(j.items[0].photos.length, 2);
+  assert.deepEqual(j.items[0].photos.map(f => Buffer.from(f.data.split(',')[1], 'base64').length).sort(), (await pics(p)).map(f => f[1]).sort());
+  assert.ok(csv.includes('Roter See') && csv.includes('Aktueller Wert'));
+  // danach in der App geändert, in der Datei ergänzt: beides bleibt
+  await sleep(20);
+  await p.evaluate(id => patchArt([{ id, year: '2001' }]), x.id);
+  j.items[0].year = '1998';
+  j.items[0].insights = 'Vermutlich aus der Grazer Zeit.';
+  j.items[0].valuations.push({ date: '2026-12-20', amount: 2400, currency: 'EUR', source: 'KI-Schätzung' });
+  const back = { ...j, items: [j.items[0], { id: 'neu1', title: 'Vase', kind: 'Glas', price: 90 }] };
+  delete back.items[0].photos;
+  const messages = [];
+  p.answer = d => (messages.push(d.message()), d.accept());
+  await p.setInputFiles('#art-file', { name: 'k.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(back)) });
+  await p.waitForFunction(() => art.length === 2);
+  x = pick(await allArt(p), x.id);
+  assert.match(messages[0], /1 neu, 1 geändert/);
+  assert.deepEqual(
+    [x.year, x.insights, !!x.pic1, Object.keys(x).filter(k => k.startsWith('val@')).length],
+    ['2001', back.items[0].insights, true, 2]
+  );
+  // dieselbe Datei noch einmal: nichts Neues
+  await p.setInputFiles('#art-file', { name: 'k.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(back)) });
+  await p.waitForTimeout(300);
+  assert.match(messages[1], /nichts Neues/);
+
+  // leeres Gerät ohne Verbindung: der Export stellt alles wieder her
+  const c = await dev(null);
+  c.page.answer = d => d.accept();
+  await c.page.setInputFiles('#art-file', { name: 'k.json', mimeType: 'application/json', buffer: Buffer.from(json) });
+  await c.page.waitForFunction(() => art.length === 1);
+  assert.deepEqual((await pics(c.page)).sort(), (await pics(p)).sort());
+  const plain = l => l.map(({ updated, ...o }) => Object.fromEntries(Object.entries(o).filter(([k]) => !k.startsWith('thumb'))));
+  assert.deepEqual(
+    plain(await allArt(c.page)),
+    plain([
+      {
+        ...x,
+        year: '1999',
+        insights: '',
+        ...Object.fromEntries(
+          Object.keys(x)
+            .filter(k => k.startsWith('val@') && x[k].includes('KI'))
+            .map(k => [k, undefined])
+        )
+      }
+    ]).map(o => JSON.parse(JSON.stringify(o)))
+  );
+
+  // Umbenennen nimmt die Kunst mit, Löschen kommt überall an, Bücher bleiben unberührt
+  await p.evaluate(() => setAdmin(true));
+  await p.click('[data-tab=settings]');
+  await p.fill('[data-ln="0"]', 'Arbeitszimmer');
+  await p.locator('[data-ln="0"]').blur();
+  await p.waitForFunction(() => art.some(a => a.location === 'Arbeitszimmer'));
+  await p.evaluate(id => deleteArt(id), 'neu1');
+  await sync(p);
+  await sync(q);
+  assert.equal((await allArt(q)).length, 1);
+  assert.equal((await allBooks(p)).length, booksBefore.length);
+});
+
+await test('Kunst: nie in ein öffentliches Repository, nichts geht beim Offline-Sein verloren', async () => {
+  const g = setup(5),
+    { page: p } = await dev(g);
+  g.public = true;
+  await p.evaluate(() => patchArt([{ id: 'k1', title: 'Geheim' }]));
+  await sync(p);
+  assert.ok(![...g.files.keys()].some(f => f.startsWith('kunst/')));
+  assert.equal(await p.evaluate(() => cloudState.st), 'public');
+  g.public = false;
+  g.offline = true;
+  await sync(p);
+  await p.reload();
+  await p.waitForFunction(() => art.length === 1);
+  g.offline = false;
+  await sync(p);
+  assert.equal([...g.files.keys()].filter(f => f.startsWith('kunst/log/')).length, 1);
+  // Gerät trennen und mit einem anderen, leeren Repository verbinden: alles wird dorthin nachgeladen
+  await p.evaluate(() => forgetSync());
+  for (const f of [...g.files.keys()]) if (f.startsWith('kunst/')) g.files.delete(f);
+  await sync(p);
+  assert.equal([...g.files.keys()].filter(f => f.startsWith('kunst/log/')).length, 1);
 });
 
 await test('Backup exportieren, importieren, Notlösung als Datei', async () => {

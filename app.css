@@ -167,16 +167,16 @@ h2:first-child {
   gap: 6px;
   align-items: center;
 }
-#libbar {
+.listbar {
   max-width: 900px;
   margin: 10px auto 0;
 }
-#libbar .search {
+.listbar .search {
   padding: 10px 12px;
   min-width: 0;
   flex: 1;
 }
-#libbar .chips {
+.listbar .chips {
   padding: 8px 0 0;
 }
 .chips {
@@ -1040,22 +1040,22 @@ dialog:focus {
 .filterbtn b[hidden] {
   display: none;
 }
-#activef {
+[data-activef] {
   padding: 0 0 8px;
 }
-#activef[hidden] {
+[data-activef][hidden] {
   display: none;
 }
-#activef .chip {
+[data-activef] .chip {
   background: var(--accent2);
   color: var(--accent);
   border-color: transparent;
   font-weight: 600;
 }
-#activef .chip span {
+[data-activef] .chip span {
   opacity: 0.75;
 }
-#activef .chip.plain {
+[data-activef] .chip.plain {
   background: none;
   border-color: transparent;
   text-decoration: underline;
@@ -1396,4 +1396,143 @@ body.picking .tabbar:not(#pickbar) {
 }
 #bulk .row {
   padding-bottom: calc(18px + env(safe-area-inset-bottom));
+}
+h1 button {
+  border: 0;
+  background: none;
+  padding: 4px 0;
+  margin-right: 14px;
+  font: inherit;
+  letter-spacing: inherit;
+  color: var(--muted);
+  opacity: 0.75;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+}
+h1 button.on {
+  color: var(--ink);
+  opacity: 1;
+  border-color: var(--accent);
+}
+body:not(.art) .m-art,
+body.art .m-books {
+  display: none;
+}
+.artgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 18px 14px;
+}
+.artcard,
+.artrow {
+  border: 0;
+  background: none;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+}
+.artcard > .bauthor,
+.artrow .info > span {
+  display: block;
+}
+.artrow {
+  width: 100%;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.artrow:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.artrow .btitle {
+  margin: 0;
+}
+.artpic {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  font: inherit;
+  padding: 6px;
+  width: 100%;
+  min-width: 0;
+}
+.artpic img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.artpic.now {
+  border: 2px solid var(--accent);
+  color: var(--accent);
+  font-weight: 700;
+}
+.artrow .artpic {
+  width: 52px;
+  flex: none;
+  padding: 2px;
+}
+.nopic {
+  font-size: 0.75rem;
+}
+.artprev {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin: 8px 0 14px;
+}
+button.artpic {
+  cursor: pointer;
+}
+.three {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.mrow {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+.mrow > div {
+  flex: 1;
+}
+.mrow > select {
+  width: 6.2rem;
+}
+.valrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--line);
+}
+#artview {
+  max-width: 1100px;
+}
+#artview-img {
+  display: block;
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+}
+.artcard {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+}
+.artcard > .btitle {
+  flex: none;
+}
+#artsheet .sheet-inner:has(.dfoot) {
+  padding-bottom: 0;
 }
